@@ -342,4 +342,5 @@ export const EN: Record<string, string> = {
   "サイトの改善のため、匿名の利用統計を Google アナリティクスで集計しています。送るのは、ページの表示、開いたファイルの形式（拡張子）、サイズと読み込み時間の目安、表示できたかどうか、使った機能の種類だけです。ファイル名やファイルの中身は送りません。": "To improve the site, we collect anonymous usage statistics with Google Analytics. We send only page views, the format (extension) of opened files, rough size and load-time ranges, whether the file could be shown, and which features were used. File names and file contents are never sent.",
   "統計はこのサイト自身のサーバーに送り、そこから Google に転送します。ブラウザから Google などの外部へ直接通信することはありません。端末の区別には、ブラウザに保存したランダムな ID を使います。Do Not Track やグローバル・プライバシー・コントロールを有効にしている場合は送りません。": "Statistics are sent to this site's own server, which forwards them to Google. Your browser never connects directly to Google or any other outside service. A random ID stored in your browser tells devices apart. Nothing is sent if Do Not Track or Global Privacy Control is enabled.",
   "利用統計を送らない": "Do not send usage statistics",
+  "対応形式の案内": "Format guides (Japanese)",
 };

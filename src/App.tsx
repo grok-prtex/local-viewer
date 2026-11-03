@@ -185,6 +185,8 @@ export default function App() {
           <a className="mono" href={`https://github.com/grok-prtex/local-viewer/commit/${__COMMIT__.replace('-dirty', '')}`} target="_blank" rel="noopener noreferrer" data-testid="commit">{__COMMIT__}</a>
           {' · '}
           <a href="/licenses.txt" target="_blank" rel="noopener" data-testid="licenses-link">{t('ライセンス表記')}</a>
+          {' · '}
+          <a href="/formats/" data-testid="formats-link">{t('対応形式の案内')}</a>
         </span>
       </footer>
     </div>

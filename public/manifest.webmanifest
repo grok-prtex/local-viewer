@@ -1,0 +1,17 @@
+{
+  "name": "なんでもローカルビューア",
+  "short_name": "ローカルビューア",
+  "description": "PDF・CAD・BIM・3D・メール・画像・表データ・圧縮ファイルなどを、アップロードせずブラウザだけで表示します。",
+  "lang": "ja",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#FBFBF9",
+  "theme_color": "#FBFBF9",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

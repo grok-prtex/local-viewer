@@ -1,0 +1,29 @@
+/* 形式ごとの紹介ページ（/formats/）。トークンとフォントは本体の CSS から読み込みます */
+.lp { max-width: 880px; margin: 0 auto; padding: var(--sp-8, 40px) var(--sp-6, 24px) var(--sp-10, 64px); }
+.lp-top { border-bottom: 1px solid var(--line); background: var(--surface); padding: var(--sp-4) var(--sp-6); display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); flex-wrap: wrap; }
+.lp-top a.brand { color: var(--ink); text-decoration: none; font-weight: var(--w-semibold); display: inline-flex; align-items: center; gap: 10px; }
+.lp-top a.brand img { width: 22px; height: 22px; }
+.lp-top nav a { color: var(--ink-2); text-decoration: none; font-size: var(--fs-sm); }
+.lp-top nav a:hover { color: var(--ink); }
+.lp .crumbs { font-size: var(--fs-xs); color: var(--ink-3); margin: 0 0 var(--sp-4); }
+.lp .crumbs a { color: var(--ink-3); }
+.lp .code { font-family: var(--font-mono); font-size: var(--fs-micro); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--ink-3); margin: 0 0 var(--sp-2); }
+.lp h1 { font-size: clamp(1.5rem, 3.2vw, 2.1rem); line-height: 1.35; margin: 0 0 var(--sp-4); font-weight: var(--w-semibold); letter-spacing: -0.01em; }
+.lp h2 { font-size: var(--fs-h4); margin: var(--sp-8, 40px) 0 var(--sp-3); font-weight: var(--w-semibold); padding-top: var(--sp-4); border-top: 1px solid var(--line); }
+.lp p, .lp li { color: var(--ink-2); }
+.lp .lead { font-size: 1.05rem; color: var(--ink); }
+.lp .exts { font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--ink-2); }
+.lp .cta { display: inline-flex; align-items: center; gap: 8px; margin: var(--sp-4) 0 var(--sp-2); padding: 12px 22px; background: var(--signal); color: #fff; border-radius: var(--r-md); text-decoration: none; font-weight: var(--w-semibold); }
+.lp .cta:hover { background: var(--signal-ink); }
+.lp .cta:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.lp .note { font-size: var(--fs-sm); color: var(--ink-3); }
+.lp ol.steps { padding-left: 1.4em; }
+.lp ul.can li, .lp ol.steps li { margin: 0 0 var(--sp-2); }
+.lp dl.faq dt { font-weight: var(--w-semibold); color: var(--ink); margin-top: var(--sp-4); }
+.lp dl.faq dd { margin: var(--sp-1, 4px) 0 0; color: var(--ink-2); }
+.lp ul.related { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--sp-2); }
+.lp ul.related a { display: block; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: var(--r-md); background: var(--surface); color: var(--ink); text-decoration: none; }
+.lp ul.related a:hover { border-color: var(--signal-line); }
+.lp ul.related .mono { display: block; font-size: var(--fs-xs); color: var(--ink-3); margin-top: 2px; }
+.lp-foot { border-top: 1px solid var(--line); padding: var(--sp-4) var(--sp-6); font-size: var(--fs-xs); color: var(--ink-3); display: flex; gap: var(--sp-4); flex-wrap: wrap; justify-content: space-between; }
+.lp-foot a { color: var(--ink-3); }
