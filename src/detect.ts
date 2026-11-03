@@ -3,12 +3,12 @@ import { ftypBrand, imageSub, mediaKind } from './media';
 export type FormatKind =
   | 'pdf' | 'eml' | 'msg' | 'stl' | 'step' | 'iges' | 'u3d' | 'dxf' | 'zip'
   | 'csv' | 'image' | 'video' | 'audio' | 'text' | 'sqlite' | 'access' | 'joblib' | 'ipynb'
-  | 'model3d' | 'archive' | 'tsv' | 'parquet' | 'mbox' | 'font' | 'unknown';
+  | 'model3d' | 'archive' | 'tsv' | 'parquet' | 'mbox' | 'font' | 'ifc' | 'bimnative' | 'unknown';
 
 export interface FormatInfo {
   kind: FormatKind;
   label: string;
-  group: 'Office' | 'Mail' | 'CAD' | 'Image' | 'Media' | 'Archive' | 'Font' | 'Text' | 'Code';
+  group: 'Office' | 'Mail' | 'CAD' | 'BIM' | 'Image' | 'Media' | 'Archive' | 'Font' | 'Text' | 'Code';
   exts: string[];
   ready: boolean;
 }
@@ -29,6 +29,7 @@ export const FORMATS: FormatInfo[] = [
   { kind: 'iges', label: 'IGES', group: 'CAD', exts: ['iges', 'igs'], ready: true },
   { kind: 'stl', label: 'STL', group: 'CAD', exts: ['stl'], ready: true },
   { kind: 'u3d', label: 'U3D', group: 'CAD', exts: ['u3d'], ready: true },
+  { kind: 'ifc', label: 'IFC（BIM）', group: 'BIM', exts: ['ifc', 'ifczip'], ready: true },
   { kind: 'model3d', label: 'OBJ', group: 'CAD', exts: ['obj'], ready: true },
   { kind: 'model3d', label: '3MF', group: 'CAD', exts: ['3mf'], ready: true },
   { kind: 'model3d', label: 'glTF / GLB', group: 'CAD', exts: ['gltf', 'glb'], ready: true },
@@ -58,6 +59,14 @@ export const FORMATS: FormatInfo[] = [
 export function extOf(name: string): string {
   const i = name.lastIndexOf('.');
   return i < 0 ? '' : name.slice(i + 1).toLowerCase();
+}
+
+/** Revit・Archicad の独自形式。中身は非公開で、ブラウザでは開けないため IFC での書き出しを案内します */
+export const BIM_NATIVE = new Set(['rvt', 'rfa', 'rte', 'rft', 'pln', 'pla', 'gsm', 'tpl']);
+
+/** STEP 物理ファイルのヘッダーに FILE_SCHEMA(('IFC…')) があれば IFC です */
+export function isIfcHeader(text: string): boolean {
+  return /FILE_SCHEMA\s*\(\s*\(\s*'IFC/i.test(text);
 }
 
 const OFFICE_DWG = new Set(['docx', 'docm', 'doc', 'dotx', 'xlsx', 'xlsm', 'xlsb', 'xls', 'xltx', 'ods', 'odt', 'odp', 'pptx', 'pptm', 'ppt', 'ppsx', 'dwg']);
@@ -107,13 +116,16 @@ export function detectFormat(name: string, head: Uint8Array): FormatKind {
   if (/^ply\r?\n/.test(text)) return 'model3d';
   if (text.startsWith('wOFF') || text.startsWith('wOF2') || text.startsWith('OTTO') || ((ext === 'ttf' || ext === 'otf') && (startsWith(head, [0, 1, 0, 0]) || text.startsWith('true')))) return 'font';
   if (startsWith(head, [0x25, 0x50, 0x44, 0x46])) return 'pdf'; // %PDF
-  if (/^\s*ISO-10303-21/.test(text)) return 'step';
+  // IFC は STEP と同じ ISO-10303-21 形式なので、STEP 判定より前にヘッダーのスキーマ名で見分けます
+  if (/^\s*ISO-10303-21/.test(text)) return ext === 'ifc' || isIfcHeader(ascii(head, head.length)) ? 'ifc' : 'step';
+  if (BIM_NATIVE.has(ext)) return 'bimnative';
   if (startsWith(head, [0x55, 0x33, 0x44, 0x00])) return 'u3d';
   // Office（Word / Excel / PowerPoint）と DWG は表示品質が基準に届かないため非対応（2026-10-24 削除）。ZIP・OLE・テキスト判定より前に止める
   if (OFFICE_DWG.has(ext)) return 'unknown';
   if (startsWith(head, [0x50, 0x4b, 0x03, 0x04]) || startsWith(head, [0x50, 0x4b, 0x05, 0x06])) {
     // ZIP コンテナ
     if (ext === '3mf') return 'model3d';
+    if (ext === 'ifczip') return 'ifc';
     return 'zip';
   }
   // SolidWorks（sldprt / sldasm / slddrw）は非対応（2026-10-16 削除）。OLE 判定より前に止める
@@ -140,6 +152,7 @@ export function detectFormat(name: string, head: Uint8Array): FormatKind {
     case 'iges': case 'igs': return 'iges';
     case 'dxf': return 'dxf';
     case 'u3d': return 'u3d';
+    case 'ifc': case 'ifczip': return 'ifc';
     case 'zip': return 'zip';
     case 'csv': return 'csv';
     case 'sqlite': case 'sqlite3': case 'db': case 'db3': return 'sqlite';
