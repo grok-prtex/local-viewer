@@ -248,7 +248,8 @@ test('ZIP 内の画像と動画を開く', async ({ page, baseURL }) => {
 test('Parasolid is unsupported', async ({ page }) => {
   await page.goto('/');
   await page.setInputFiles('input[type=file]', 'tests/fixtures/sample.x_t');
-  await expect(page.getByText(/まだ対応していません|対応形式/)).toBeVisible();
+  // 画面下の「対応形式の案内」リンクと区別するため、エラー表示（role=alert）だけを見ます
+  await expect(page.getByRole('alert')).toContainText('まだ対応していません');
   await expect(page.getByTestId('ps-info')).toHaveCount(0);
 });
 
