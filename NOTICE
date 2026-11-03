@@ -10,3 +10,7 @@ src/prc/gen.ts（scripts/prc/gen.py が生成）と src/prc/bits.ts・huffman.ts
 prc-rs の PRC 構造定義 prc.json と読み取り手順をもとに TypeScript で書いたものです。
 Copyright (c) 2025-2026 Kristóf Ralovich. Licensed under the MIT License.
 src/prc/tess3dc.ts（PRC 圧縮メッシュの復元）は ISO 14739-1 と PDF Association の公開議論にもとづく独自実装です。
+
+IFC（BIM）の読み込みには web-ifc（That Open Company、Mozilla Public License 2.0）を改変せずに使っています。
+web-ifc のソースコードは https://github.com/ThatOpen/engine_web-ifc で入手できます。
+web-ifc (Mozilla Public License 2.0) is used unmodified; its source code is available at https://github.com/ThatOpen/engine_web-ifc.

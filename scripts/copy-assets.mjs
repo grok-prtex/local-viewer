@@ -18,4 +18,7 @@ cpSync(nm + 'libarchive.js/LICENSE', pub + 'vendor/libarchive/LICENSE');
 // glTF の Draco 圧縮を展開するデコーダー
 mkdirSync(pub + 'vendor/draco', { recursive: true });
 for (const f of ['draco_decoder.js', 'draco_decoder.wasm', 'draco_wasm_wrapper.js']) cpSync(nm + 'three/examples/jsm/libs/draco/gltf/' + f, pub + 'vendor/draco/' + f);
+// IFC（BIM）を読む web-ifc（シングルスレッド版の WASM のみ）
+mkdirSync(pub + 'vendor/web-ifc', { recursive: true });
+for (const f of ['web-ifc.wasm', 'LICENSE.md']) cpSync(nm + 'web-ifc/' + f, pub + 'vendor/web-ifc/' + f);
 console.log('assets copied');
