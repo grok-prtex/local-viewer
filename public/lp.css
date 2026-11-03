@@ -7,7 +7,7 @@
 .lp-top nav a:hover { color: var(--ink); }
 .lp .crumbs { font-size: var(--fs-xs); color: var(--ink-3); margin: 0 0 var(--sp-4); }
 .lp .crumbs a { color: var(--ink-3); }
-.lp .code { font-family: var(--font-mono); font-size: var(--fs-micro); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--ink-3); margin: 0 0 var(--sp-2); }
+.lp .lp-code { font-family: var(--font-mono); font-size: var(--fs-micro); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--ink-3); margin: 0 0 var(--sp-2); }
 .lp h1 { font-size: clamp(1.5rem, 3.2vw, 2.1rem); line-height: 1.35; margin: 0 0 var(--sp-4); font-weight: var(--w-semibold); letter-spacing: -0.01em; }
 .lp h2 { font-size: var(--fs-h4); margin: var(--sp-8, 40px) 0 var(--sp-3); font-weight: var(--w-semibold); padding-top: var(--sp-4); border-top: 1px solid var(--line); }
 .lp p, .lp li { color: var(--ink-2); }

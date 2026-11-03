@@ -59,7 +59,7 @@ const urls = [{ loc: ORIGIN + '/', pri: '1.0' }, { loc: ORIGIN + '/formats/', pr
 for (const p of PAGES) {
   const path = `/formats/${p.slug}/`;
   const body = `<p class="crumbs"><a href="/">トップ</a> › <a href="/formats/">対応形式の案内</a> › ${esc(p.name)}</p>
-<p class="code">${esc(p.group)} · ${p.exts.map((x) => '.' + x).join(' ')}</p>
+<p class="lp-code">${esc(p.group)} · ${p.exts.map((x) => '.' + x).join(' ')}</p>
 <h1>${esc(p.title)}</h1>
 <p class="lead">${esc(p.lead)}</p>
 <a class="cta" href="/">ビューアを開いて ${esc(p.name)} を表示する</a>
@@ -86,7 +86,7 @@ ${related(p.slug)}`;
 {
   const path = '/formats/';
   const body = `<p class="crumbs"><a href="/">トップ</a> › 対応形式の案内</p>
-<p class="code">FORMATS</p>
+<p class="lp-code">FORMATS</p>
 <h1>対応形式の案内</h1>
 <p class="lead">なんでもローカルビューアは、CAD・BIM・3D・メール・画像・データベース・圧縮ファイルなど、ふだん開くのに専用ソフトが必要なファイルを、ブラウザだけで表示します。形式ごとに、できることと使い方をまとめました。</p>
 <a class="cta" href="/">ビューアを開く</a>
