@@ -196,7 +196,7 @@ export const EN: Record<string, string> = {
   "言語": "Language",
   "読み込みをキャンセルしました。": "Loading was cancelled.",
   "読み込み中": "Loading",
-  "読み込んだファイルは、お使いのブラウザの中だけで解析して表示します。サーバーへのアップロードや通信は一切行いません。再読み込みしても表示が消えないよう、開いたファイルはこのタブを閉じるまでブラウザ内（IndexedDB）に一時的に残します。「閉じる／消去」を押すと、すぐに消去します。": "Files are parsed and displayed entirely inside your browser. Nothing is uploaded or sent to any server. So that a reload keeps your view, opened files are kept temporarily in the browser (IndexedDB) until you close this tab. Press “Close / Clear” to erase them immediately.",
+  "読み込んだファイルは、お使いのブラウザの中だけで解析して表示します。ファイルをサーバーへアップロードすることは一切ありません。再読み込みしても表示が消えないよう、開いたファイルはこのタブを閉じるまでブラウザ内（IndexedDB）に一時的に残します。「閉じる／消去」を押すと、すぐに消去します。": "Files are parsed and displayed entirely inside your browser. Files are never uploaded to any server. So that a reload keeps your view, opened files are kept temporarily in the browser (IndexedDB) until you close this tab. Press “Close / Clear” to erase them immediately.",
   "通信の制限はブラウザのセキュリティ設定（Content-Security-Policy）でも強制しているため、万一の不具合があってもファイルの内容が外部へ送られることはありません。": "Network access is also blocked by the browser's security policy (Content-Security-Policy), so even if there were a bug, file contents could not be sent out.",
   "選択中：": "Selected: ",
   "部品ごとに色分け": "Color by part",
@@ -338,4 +338,8 @@ export const EN: Record<string, string> = {
   "空間構造に属さない要素": "Elements outside the spatial structure",
   "ほか {0} 件（3D 画面でクリックすると選べます）": "{0} more (click them in the 3D view to select)",
   "この IFC には形状のある要素が含まれていません（プロジェクトや敷地などの情報だけのファイルです）。構造の一覧で中身を確認できます。": "This IFC contains no elements with geometry (it only holds project or site information). You can inspect its contents in the structure panel.",
+"利用統計について": "About usage statistics",
+  "サイトの改善のため、匿名の利用統計を Google アナリティクスで集計しています。送るのは、ページの表示、開いたファイルの形式（拡張子）、サイズと読み込み時間の目安、表示できたかどうか、使った機能の種類だけです。ファイル名やファイルの中身は送りません。": "To improve the site, we collect anonymous usage statistics with Google Analytics. We send only page views, the format (extension) of opened files, rough size and load-time ranges, whether the file could be shown, and which features were used. File names and file contents are never sent.",
+  "統計はこのサイト自身のサーバーに送り、そこから Google に転送します。ブラウザから Google などの外部へ直接通信することはありません。端末の区別には、ブラウザに保存したランダムな ID を使います。Do Not Track やグローバル・プライバシー・コントロールを有効にしている場合は送りません。": "Statistics are sent to this site's own server, which forwards them to Google. Your browser never connects directly to Google or any other outside service. A random ID stored in your browser tells devices apart. Nothing is sent if Do Not Track or Global Privacy Control is enabled.",
+  "利用統計を送らない": "Do not send usage statistics",
 };

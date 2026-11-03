@@ -5,6 +5,7 @@ import { Loading, ErrorBox } from './ui';
 import { size } from './viewers/Mail';
 import { loadSession, saveSession, clearSession, touchSession } from './session';
 import { t, useLang } from './i18n';
+import { track, trackPageView, watchOpen, metricsOff, setMetricsOff } from './metrics';
 
 const PdfViewer = lazy(() => import('./viewers/PdfViewer'));
 const EmlViewer = lazy(() => import('./viewers/EmlViewer'));
@@ -28,7 +29,7 @@ const FontViewer = lazy(() => import('./viewers/FontViewer'));
 const IfcViewer = lazy(() => import('./viewers/IfcViewer'));
 
 /** siblings: 一緒に選ばれたファイル（OBJ の .mtl・テクスチャ、glTF の .bin・画像など） */
-interface Opened { file: File; kind: FormatKind; siblings?: File[]; }
+interface Opened { file: File; kind: FormatKind; siblings?: File[]; via?: string; }
 const GROUPS = ['Office', 'Mail', 'CAD', 'BIM', 'Image', 'Media', 'Archive', 'Font', 'Text', 'Code'] as const;
 /** 複数ファイルを一度に選んだとき、主に表示するファイル（3D モデル本体を優先） */
 function mainFile(files: File[]): File {
@@ -44,6 +45,14 @@ export default function App() {
   const input = useRef<HTMLInputElement>(null);
   const current = stack[stack.length - 1];
   const [restored, setRestored] = useState(false);
+  const body = useRef<HTMLDivElement>(null);
+  const [statsOff, setStatsOff] = useState(metricsOff);
+  useEffect(() => { trackPageView(); }, []);
+  // 開いたファイルの表示結果（成否・時間の目安）を匿名で記録します。ファイル名は送りません
+  useEffect(() => {
+    if (!current || !body.current) return;
+    return watchOpen(body.current, { ext: extOf(current.file.name), kind: current.kind, size: current.file.size, via: current.via ?? 'restore' });
+  }, [current]);
 
   useEffect(() => {
     (async () => {
@@ -62,18 +71,18 @@ export default function App() {
     return () => clearInterval(t);
   }, []);
   useEffect(() => { if (restored) saveSession(stack.map((o) => ({ file: o.file, siblings: o.siblings }))).catch(() => {}); }, [stack, restored]);
-  const wipe = () => { setStack([]); clearSession().catch(() => {}); };
+  const wipe = () => { track('feature_use', { feature: 'clear' }); setStack([]); clearSession().catch(() => {}); };
 
-  const open = useCallback(async (file: File, replace: boolean, siblings?: File[]) => {
+  const open = useCallback(async (file: File, replace: boolean, siblings?: File[], via = 'picker') => {
     const head = new Uint8Array(await file.slice(0, 4096).arrayBuffer());
-    const o: Opened = { file, kind: detectFormat(file.name, head), siblings: siblings?.filter((f) => f !== file) };
+    const o: Opened = { file, kind: detectFormat(file.name, head), siblings: siblings?.filter((f) => f !== file), via };
     setStack((s) => (replace ? [o] : [...s, o]));
     window.scrollTo(0, 0);
   }, []);
-  const openChild = useCallback((f: File, siblings?: File[]) => open(f, false, siblings), [open]);
-  const openList = useCallback((list: FileList | null | undefined) => {
+  const openChild = useCallback((f: File, siblings?: File[]) => open(f, false, siblings, 'child'), [open]);
+  const openList = useCallback((list: FileList | null | undefined, via = 'picker') => {
     const fs = list ? Array.from(list) : []; if (!fs.length) return;
-    const main = mainFile(fs); open(main, true, fs.length > 1 ? fs : undefined);
+    const main = mainFile(fs); open(main, true, fs.length > 1 ? fs : undefined, fs.length > 1 ? via + '_multi' : via);
   }, [open]);
   const canOpen = useCallback((n: string, d: Uint8Array) => isReady(detectFormat(n, d.subarray(0, 1024))), []);
   const canOpenName = useCallback((n: string) => isReady(detectFormat(n, new Uint8Array())), []);
@@ -81,7 +90,7 @@ export default function App() {
   useEffect(() => {
     const over = (e: DragEvent) => { e.preventDefault(); setDrag(true); };
     const leave = (e: DragEvent) => { if (!e.relatedTarget) setDrag(false); };
-    const drop = (e: DragEvent) => { e.preventDefault(); setDrag(false); openList(e.dataTransfer?.files); };
+    const drop = (e: DragEvent) => { e.preventDefault(); setDrag(false); openList(e.dataTransfer?.files, 'drop'); };
     window.addEventListener('dragover', over); window.addEventListener('dragleave', leave); window.addEventListener('drop', drop);
     return () => { window.removeEventListener('dragover', over); window.removeEventListener('dragleave', leave); window.removeEventListener('drop', drop); };
   }, [openList]);
@@ -133,15 +142,22 @@ export default function App() {
             </section>
             <section className="about">
               <h2>{t('しくみ')}</h2>
-              <p>{t('読み込んだファイルは、お使いのブラウザの中だけで解析して表示します。サーバーへのアップロードや通信は一切行いません。再読み込みしても表示が消えないよう、開いたファイルはこのタブを閉じるまでブラウザ内（IndexedDB）に一時的に残します。「閉じる／消去」を押すと、すぐに消去します。')}</p>
+              <p>{t('読み込んだファイルは、お使いのブラウザの中だけで解析して表示します。ファイルをサーバーへアップロードすることは一切ありません。再読み込みしても表示が消えないよう、開いたファイルはこのタブを閉じるまでブラウザ内（IndexedDB）に一時的に残します。「閉じる／消去」を押すと、すぐに消去します。')}</p>
               <p>{t('通信の制限はブラウザのセキュリティ設定（Content-Security-Policy）でも強制しているため、万一の不具合があってもファイルの内容が外部へ送られることはありません。')}</p>
+            </section>
+            <section className="about" id="privacy" data-testid="privacy-note">
+              <h2>{t('利用統計について')}</h2>
+              <p>{t('サイトの改善のため、匿名の利用統計を Google アナリティクスで集計しています。送るのは、ページの表示、開いたファイルの形式（拡張子）、サイズと読み込み時間の目安、表示できたかどうか、使った機能の種類だけです。ファイル名やファイルの中身は送りません。')}</p>
+              <p>{t('統計はこのサイト自身のサーバーに送り、そこから Google に転送します。ブラウザから Google などの外部へ直接通信することはありません。端末の区別には、ブラウザに保存したランダムな ID を使います。Do Not Track やグローバル・プライバシー・コントロールを有効にしている場合は送りません。')}</p>
+              <p><label className="stats-opt"><input type="checkbox" checked={statsOff} data-testid="metrics-off"
+                onChange={(e) => { setMetricsOff(e.target.checked); setStatsOff(e.target.checked); }} /> {t('利用統計を送らない')}</label></p>
             </section>
           </>
         ) : (
           <section className="viewer">
             <div className="viewer-head">
               <div className="crumbs">
-                {stack.length > 1 && <button className="ghost" data-testid="back" onClick={() => setStack((s) => s.slice(0, -1))}>{t('戻る')}</button>}
+                {stack.length > 1 && <button className="ghost" data-testid="back" onClick={() => { track('feature_use', { feature: 'back' }); setStack((s) => s.slice(0, -1)); }}>{t('戻る')}</button>}
                 <div>
                   <div className="fname" data-testid="file-name">{current.file.name}</div>
                   <div className="mono meta">{(['image', 'video', 'audio'].includes(current.kind) ? null : (formatInfo(current.kind, extOf(current.file.name)) ? t(formatInfo(current.kind, extOf(current.file.name))!.label) : null)) ?? (extOf(current.file.name).toUpperCase() || t('不明な形式'))} · {size(current.file.size)}</div>
@@ -152,7 +168,7 @@ export default function App() {
                 <button className="ghost" onClick={wipe} data-testid="clear">{t('閉じる／消去')}</button>
               </div>
             </div>
-            <div className="viewer-body" key={stack.length + current.file.name}>
+            <div className="viewer-body" ref={body} key={stack.length + current.file.name}>
               <Suspense fallback={<Loading>{t('表示の準備をしています')}</Loading>}>
                 <Viewer o={current} openChild={openChild} canOpen={canOpen} canOpenName={canOpenName} />
               </Suspense>

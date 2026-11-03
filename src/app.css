@@ -399,3 +399,5 @@ th:has(> .col-rs) { padding-right: 26px; }
 .ifc-warn { border: 1px solid var(--line-2); border-radius: var(--r-md); padding: var(--sp-4); background: var(--surface); }
 .ifc-warn button { margin-top: var(--sp-2); }
 .ifc-tree .meta { white-space: nowrap; }
+.stats-opt { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--ink-2); cursor: pointer; }
+.stats-opt input { accent-color: var(--signal); width: 16px; height: 16px; }
