@@ -1,6 +1,3 @@
 User-agent: *
 Allow: /
-Disallow: /api/
 Disallow: /run-sandbox
-
-Sitemap: https://view.a-ef.com/sitemap.xml

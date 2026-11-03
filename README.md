@@ -5,6 +5,7 @@
 - 公開先: https://view.a-ef.com
 - ライセンス: MIT（同梱ライブラリはそれぞれのライセンス。`LICENSE` / `NOTICE` / `tests/fixtures/SOURCES.txt` を参照）
 - 画面下の「ソースコード（GitHub）」の横に、公開中のビルドのコミットを表示しています。
+- **社内サーバーにそのまま置けます。** このリポジトリからビルドしたものは、外部と一切通信しません（解析ツール・CDN・外部フォントなし、測定 ID などの設定もなし）。手順は「[社内サーバーに置く](#社内サーバーに置く)」を見てください。
 
 ## テキスト・ソースコード
 
@@ -49,7 +50,8 @@ Word・Excel・PowerPoint・DWG は表示品質が基準に届かないため非
 ### 基本方針
 1. ファイルは `File` API でブラウザ内に読み込み、JavaScript / WebAssembly でその場で解析します。**ファイルの中身・名前をサーバーへ送る処理はありません**（アップロード用の API もサーバー側の処理もありません。サイトは静的ファイルだけです）。
 2. 解析ライブラリ、WASM、PDF の CMap・標準フォント、IBM Plex のフォントは、すべてこのサイト自身から配信します。CDN・解析ツール・広告は使いません。
-3. 上の 1・2 が守られていることを、ブラウザの CSP（Content-Security-Policy）で**強制**しています。コードに不具合があっても、外部オリジンへの通信はブラウザが止めます。
+3. 上の 1・2 が守られていることを、ブラウザの CSP（Content-Security-Policy）で**強制**しています。コードに不具合があっても、外部オリジンへの通信はブラウザが止めます。ビルドした HTML には同じ CSP を `<meta>` でも埋め込んでいるため、ヘッダーを設定できないサーバーに置いても効きます（`frame-ancestors` だけは `<meta>` では効かないため、ヘッダーで指定します）。
+4. このリポジトリには利用統計の仕組みはありません。公開サイト view.a-ef.com だけは、デプロイ時に `site.js` を差し替えて匿名の利用統計を取っています（「[設置先ごとの追加スクリプト（site.js）](#設置先ごとの追加スクリプトsitejs)」）。
 
 ### CSP の全文（`public/_headers`）
 すべてのパス:
@@ -86,6 +88,26 @@ default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-
 - 開いている間は 15 秒ごとに更新時刻を記録し、**起動するたびに、ほかのセッションのうち 45 秒以上更新がないもの（閉じたタブ）を削除**します。再読み込みと、タブを閉じたことはブラウザでは見分けられないため、閉じたときにはすぐ消さず、次に開いたときに消します。
 - 画面の「閉じる／消去」を押すと、すぐに削除します。
 
+## 社内サーバーに置く
+ビルドした `dist/` を、そのまま静的ファイルとして置くだけです。追加の設定や準備は要りません。Cloudflare などの特定のサービスにも依存しません。
+```bash
+npm ci
+npm run build      # dist/ ができます（Node.js 20 以上）
+```
+- `dist/` を Web サーバー（nginx・Apache・IIS・社内のファイルサーバーの Web 公開など）のドキュメントルートか、任意のサブフォルダーではないルートに置きます（パスは `/` 始まりで書いています）。
+- 確認だけなら `cd dist && python3 -m http.server 8080` で `http://localhost:8080/` を開けます。
+- 外部への通信はありません。解析ツール・CDN・外部フォント・アップデート確認は入っておらず、HTML に埋め込んだ CSP（`connect-src 'self'` など）が外部への通信をブラウザ側でも止めます。インターネットにつながらないネットワークでも全機能が動きます。
+- ファイルは利用者のブラウザ内で処理され、サーバーには送られません（サーバー側に置くプログラムはありません）。
+- MIME タイプ: `.wasm` は `application/wasm`、`.mjs` は `text/javascript` で配信してください（nginx・Apache・Python の http.server の標準設定はこのとおりです。古い IIS は MIME の追加が必要です）。
+- ヘッダーも付けたい場合（任意）は、`dist/_headers` の内容をそのサーバーの設定に書き写します（`Content-Security-Policy` と `frame-ancestors 'none'`、`X-Content-Type-Options: nosniff` など）。付けなくても、上の `<meta>` の CSP で外部通信は止まります。
+- 開発時の `npm ci` だけは、npm レジストリ（と `xlsx` の配布元 cdn.sheetjs.com）からパッケージを取得します。動かすときには通信しません。
+
+## 設置先ごとの追加スクリプト（site.js）
+`public/site.js` は空の差し込み口です（何もしません）。設置先で独自の処理を足したいときだけ、`dist/site.js` を差し替えます。
+- アプリは操作のたびに `window` へ `lv:event` イベント（`detail: { name, params }`、ファイル名や中身は含みません）を出すだけで、自分では何も送りません。
+- `window.lvSite.home(要素, 言語)` を定義すると、トップ画面の末尾にその内容を表示します。
+- 公開サイト view.a-ef.com では、このファイルで匿名の利用統計（自サイトの `/api/m` 経由で Google アナリティクス 4 に転送）と「利用統計について」の説明・停止スイッチを足しています。これはこのリポジトリには含めていません。Do Not Track / グローバル・プライバシー・コントロールを有効にしている場合や、停止スイッチをオンにした場合は送りません。
+
 ## 公開サイトがこのソースと同じかを確かめる手順
 ビルドは再現できるようにしています（Node.js 20.19.2、`package-lock.json` 固定、ビルドしたコミットの埋め込み）。
 
@@ -95,13 +117,14 @@ default-src 'none'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval'; connect-
    git clone https://github.com/grok-prtex/local-viewer && cd local-viewer
    git checkout <コミット>
    npm ci
-   npm run build        # 最後に dist の全ファイルの SHA-256 を表示し、dist/build-manifest.sha256 に保存します
+   SITE_ORIGIN=https://view.a-ef.com npm run build   # 最後に dist の全ファイルの SHA-256 を表示し、dist/build-manifest.sha256 に保存します
    ```
 3. 公開サイトと比べます。
    ```bash
    node scripts/verify-live.mjs https://view.a-ef.com
    ```
-   すべてのファイルをダウンロードして SHA-256 を比べ、`一致 N / 不一致 0` と表示されれば同じです。公開中の `/build-manifest.sha256` とも比べ、CSP ヘッダーの値も表示します（`_headers` はファイルとしては配信されないため、ヘッダーで確認します）。CDN のキャッシュに古いファイルが残っていても正しく比べられるように、各リクエストには `?verify=<時刻>` を付けています。
+   `SITE_ORIGIN` を付けると、公開サイト用の canonical・OGP・`sitemap.xml` が入ります（付けないビルドにはどの URL も入りません）。
+   すべてのファイルをダウンロードして SHA-256 を比べ、`一致 N / 不一致 0` と表示されれば同じです。設置先ごとに差し替える `site.js` だけは比べず、公開中の中身を読める URL を表示します。公開中の `/build-manifest.sha256` とも比べ、CSP ヘッダーの値も表示します（`_headers` はファイルとしては配信されないため、ヘッダーで確認します）。CDN のキャッシュに古いファイルが残っていても正しく比べられるように、各リクエストには `?verify=<時刻>` を付けています。
 
 キャッシュ方針：ファイル名にハッシュが入る `/static/*` は 1 年 immutable、それ以外（HTML・Worker・WASM など名前が固定のファイル）は `no-cache` で毎回再検証します。Worker はさらに `?v=<コミット>` 付きで読み込むため、デプロイ直後でも古い Worker は使われません。
 4. リリースごとのハッシュ一覧は `releases/<コミット>.sha256` にもあります。GitHub Actions 用のワークフロー（`ci/github-actions-build.yml`、同じ手順でビルドしてハッシュを表示）を用意しています。`.github/workflows/` に置くと push のたびに動きます（現在のデプロイ用トークンには workflow 権限がないため、有効化は保守者が行います）。
@@ -115,12 +138,8 @@ npm run build      # dist/ に出力し、ハッシュ一覧を作ります
 npx playwright test   # E2E（vite preview に本番と同じ CSP を適用。外部通信がないことも確認）
 ```
 
-## デプロイ
-```bash
-npm run build
-npx wrangler@3 pages deploy dist --project-name local-viewer --branch main
-```
-カスタムドメイン `view.a-ef.com` は、Cloudflare Pages のカスタムドメインと CNAME（`view` → `local-viewer.pages.dev`）で設定しています。
+## デプロイ（view.a-ef.com）
+`SITE_ORIGIN=https://view.a-ef.com npm run build` でビルドし、`dist/site.js` を公開サイト用のもの（このリポジトリ外で管理）に差し替えて、Cloudflare Pages（プロジェクト `local-viewer`）にデプロイします。カスタムドメイン `view.a-ef.com` は、Cloudflare Pages のカスタムドメインと CNAME（`view` → `local-viewer.pages.dev`）で設定しています。
 
 ## 対象外（MVP）
 AI 要約、OCR、編集、保存、変換、寸法測定（BIM の 2 点間の距離だけは 2026-11-03 ユーザー承認で対象）、図面比較、注釈、会員登録。

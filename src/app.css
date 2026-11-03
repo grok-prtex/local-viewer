@@ -18,7 +18,7 @@ button.ghost { background: transparent; }
 
 main { flex: 1; width: 100%; min-width: 0; margin: 0; padding: var(--sp-6) var(--sp-6); }
 /* トップ画面の案内は読みやすい幅に、ビューアは画面幅いっぱい（左右 24px） */
-main > .drop, main > .formats, main > .about { max-width: 1180px; margin-left: auto; margin-right: auto; }
+main > .drop, main > .formats, main > .about, main > .site-slot { max-width: 1180px; margin-left: auto; margin-right: auto; }
 .viewer, .viewer-body { min-width: 0; }
 .drop { border: 1.5px dashed var(--line-strong); border-radius: var(--r-xl); background: var(--surface); padding: var(--sp-20) var(--sp-6); text-align: center; cursor: pointer; transition: border-color .15s, background .15s; }
 .drop:hover, .drop.over, .dragging .drop { border-color: var(--signal); background: var(--signal-wash); }
@@ -399,5 +399,4 @@ th:has(> .col-rs) { padding-right: 26px; }
 .ifc-warn { border: 1px solid var(--line-2); border-radius: var(--r-md); padding: var(--sp-4); background: var(--surface); }
 .ifc-warn button { margin-top: var(--sp-2); }
 .ifc-tree .meta { white-space: nowrap; }
-.stats-opt { display: inline-flex; align-items: center; gap: var(--sp-2); color: var(--ink-2); cursor: pointer; }
-.stats-opt input { accent-color: var(--signal); width: 16px; height: 16px; }
+.site-slot:empty { display: none; }

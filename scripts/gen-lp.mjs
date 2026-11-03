@@ -1,11 +1,16 @@
-// vite build のあとに、形式ごとの紹介ページ・sitemap.xml を dist に書き出します（静的 HTML、インラインスクリプトなし）
+// vite build のあとに、形式ごとの紹介ページを dist に書き出します（静的 HTML、インラインスクリプトなし）。
+// SITE_ORIGIN（例: https://example.com）を指定したときだけ、canonical・OGP 画像・パンくずの構造化データ・sitemap.xml と robots.txt の Sitemap 行を入れます。
+// 指定しなければ絶対 URL は一切入れません（社内サーバーなどに置く場合はそのままで構いません）
 import { execSync } from 'node:child_process';
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, appendFileSync } from 'node:fs';
 import { PAGES } from './lp-data.mjs';
-const ORIGIN = 'https://view.a-ef.com';
+const ORIGIN = (process.env.SITE_ORIGIN ?? '').replace(/\/$/, '');
+if (ORIGIN && !/^https:\/\/[a-z0-9.-]+$/.test(ORIGIN)) throw new Error('SITE_ORIGIN は https://ホスト名 の形で指定してください');
 const dist = new URL('../dist/', import.meta.url).pathname;
 const index = readFileSync(dist + 'index.html', 'utf8');
 const css = index.match(/<link rel="stylesheet"[^>]*href="([^"]+)"/)[1];
+// CSP はビルドした index.html と同じもの（どのサーバーに置いても外部通信を禁止します）
+const csp = index.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const ld = (o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
 // 再現可能なビルドのため、日付はコミットの日付を使います
@@ -17,42 +22,43 @@ function shell({ path, title, desc, body, jsonld }) {
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="${csp}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)} | なんでもローカルビューア</title>
 <meta name="description" content="${esc(desc)}">
-<link rel="canonical" href="${url}">
-<meta name="referrer" content="no-referrer">
+${ORIGIN ? `<link rel="canonical" href="${url}">\n` : ''}<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#FBFBF9" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0D0F11" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="なんでもローカルビューア（a-ef）">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
-<meta property="og:url" content="${url}">
+<meta property="og:locale" content="ja_JP">
+${ORIGIN ? `<meta property="og:url" content="${url}">
 <meta property="og:image" content="${ORIGIN}/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:locale" content="ja_JP">
-<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:card" content="summary_large_image">` : ''}
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="${css}">
 <link rel="stylesheet" href="/lp.css">
 <script src="/lp.js"></script>
-${jsonld.map(ld).join('\n')}
+<script src="/site.js"></script>
+${jsonld.filter(Boolean).map(ld).join('\n')}
 </head>
 <body>
 <header class="lp-top"><a class="brand" href="/"><img src="/favicon.svg" alt="" width="22" height="22">なんでもローカルビューア</a><nav><a href="/formats/">対応形式の案内</a></nav></header>
 <main class="lp">
 ${body}
 </main>
-<footer class="lp-foot"><span>a-ef · ユーティリティを、すぐに。</span><span><a href="/">ビューアを開く</a> · <a href="/formats/">対応形式の案内</a> · <a href="/#privacy">利用統計について</a> · <a href="https://github.com/grok-prtex/local-viewer" rel="noopener">ソースコード（GitHub）</a></span></footer>
+<footer class="lp-foot"><span>a-ef · ユーティリティを、すぐに。</span><span><a href="/">ビューアを開く</a> · <a href="/formats/">対応形式の案内</a> · <a href="https://github.com/grok-prtex/local-viewer" rel="noopener">ソースコード（GitHub）</a></span></footer>
 </body>
 </html>
 `;
 }
-const crumbs = (items) => ({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: ORIGIN + path })) });
+const crumbs = (items) => (!ORIGIN ? null : { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: ORIGIN + path })) });
 const related = (except) => `<ul class="related">${PAGES.filter((p) => p.slug !== except).map((p) => `<li><a href="/formats/${p.slug}/">${esc(p.name)}<span class="mono">${p.exts.map((x) => '.' + x).join(' ')}</span></a></li>`).join('')}</ul>`;
 
 const urls = [{ loc: ORIGIN + '/', pri: '1.0' }, { loc: ORIGIN + '/formats/', pri: '0.8' }];
@@ -96,9 +102,12 @@ ${related('')}`;
   mkdirSync(dist + path, { recursive: true });
   writeFileSync(dist + path + 'index.html', shell({ path, title: '対応形式の案内（CAD・BIM・3D・メール・画像・データ）', desc: 'STEP・IGES・STL・IFC・DXF・3D PDF・MSG・EML・HEIC・PSD・ZIP・Parquet・Access などを、アップロードせずブラウザだけで表示する無料ビューアの対応形式の案内です。', body, jsonld: [crumbs([['トップ', '/'], ['対応形式の案内', path]])] }));
 }
+if (ORIGIN) {
+appendFileSync(dist + 'robots.txt', `\nSitemap: ${ORIGIN}/sitemap.xml\n`);
 writeFileSync(dist + 'sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((u) => `  <url><loc>${u.loc}</loc><lastmod>${today}</lastmod><priority>${u.pri}</priority></url>`).join('\n')}
 </urlset>
 `);
-console.log(`紹介ページ ${PAGES.length + 1} 件と sitemap.xml（${urls.length} URL）を書き出しました`);
+}
+console.log(`紹介ページ ${PAGES.length + 1} 件を書き出しました` + (ORIGIN ? `（sitemap.xml ${urls.length} URL、${ORIGIN}）` : '（SITE_ORIGIN 未指定のため、絶対 URL と sitemap.xml は入れていません）'));
