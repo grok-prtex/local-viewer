@@ -374,3 +374,28 @@ th:has(> .col-rs) { padding-right: 26px; }
 
 /* DXF の外形寸法 */
 .dxf-dims { margin-left: auto; color: var(--ink-2); font-size: var(--fs-xs); }
+
+/* IFC（BIM） */
+.ifc-layout { grid-template-columns: 1fr 320px; }
+@media (max-width: 860px) { .ifc-layout { grid-template-columns: 1fr; } }
+.ifc-side { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.ifc-side .tree { max-height: 60vh; }
+.ifc-tree .muted, .ifc-props .mono { color: var(--ink-3); }
+.ifc-tree .tree-row.sel { background: var(--signal-wash); border-radius: var(--r-sm, 4px); }
+.ifc-tree .linkish { border: 0; background: none; padding: 2px 0; min-height: 0; text-align: left; color: var(--ink); cursor: pointer; word-break: break-all; font: inherit; }
+.ifc-tree .linkish:hover { color: var(--signal-ink); text-decoration: underline; }
+.ifc-props { border: 1px solid var(--signal-line); border-radius: var(--r-md); padding: var(--sp-3); max-height: 50vh; overflow: auto; font-size: var(--fs-sm); background: var(--surface); }
+.ifc-props-head b { display: block; word-break: break-all; margin-bottom: var(--sp-2); }
+.ifc-props-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: var(--sp-2); }
+.ifc-pset { border-top: 1px solid var(--line); padding: 4px 0; }
+.ifc-pset summary { cursor: pointer; font-weight: 600; padding: 4px 0; word-break: break-all; }
+.ifc-pset table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.ifc-pset th, .ifc-pset td { text-align: left; vertical-align: top; padding: 2px 4px; border-bottom: 1px solid var(--line); word-break: break-word; }
+.ifc-pset th { width: 45%; font-weight: 400; color: var(--ink-2); }
+.ifc-section-bar { align-items: center; }
+.ifc-section-bar input[type=range] { flex: 1; min-width: 120px; accent-color: var(--signal); }
+.ifc-storey { display: inline-flex; align-items: center; gap: 6px; }
+.ifc-storey select { max-width: 220px; }
+.ifc-warn { border: 1px solid var(--line-2); border-radius: var(--r-md); padding: var(--sp-4); background: var(--surface); }
+.ifc-warn button { margin-top: var(--sp-2); }
+.ifc-tree .meta { white-space: nowrap; }

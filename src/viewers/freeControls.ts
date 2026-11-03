@@ -12,7 +12,7 @@ export class FreeControls {
   private ptrs = new Map<number, { x: number; y: number }>();
   private mode: 'rotate' | 'pan' | null = null;
   private last = { x: 0, y: 0, d: 0 };
-  constructor(private camera: THREE.PerspectiveCamera, private el: HTMLElement) {
+  constructor(protected camera: THREE.PerspectiveCamera, protected el: HTMLElement) {
     el.style.touchAction = 'none';
     el.addEventListener('pointerdown', this.onDown);
     el.addEventListener('pointermove', this.onMove);

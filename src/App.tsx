@@ -25,10 +25,11 @@ const ArchiveViewer = lazy(() => import('./viewers/ArchiveViewer'));
 const ParquetViewer = lazy(() => import('./viewers/ParquetViewer'));
 const MboxViewer = lazy(() => import('./viewers/MboxViewer'));
 const FontViewer = lazy(() => import('./viewers/FontViewer'));
+const IfcViewer = lazy(() => import('./viewers/IfcViewer'));
 
 /** siblings: 一緒に選ばれたファイル（OBJ の .mtl・テクスチャ、glTF の .bin・画像など） */
 interface Opened { file: File; kind: FormatKind; siblings?: File[]; }
-const GROUPS = ['Office', 'Mail', 'CAD', 'Image', 'Media', 'Archive', 'Font', 'Text', 'Code'] as const;
+const GROUPS = ['Office', 'Mail', 'CAD', 'BIM', 'Image', 'Media', 'Archive', 'Font', 'Text', 'Code'] as const;
 /** 複数ファイルを一度に選んだとき、主に表示するファイル（3D モデル本体を優先） */
 function mainFile(files: File[]): File {
   const rank = (f: File) => { const e = extOf(f.name); return e === 'gltf' || e === 'glb' ? 0 : e === 'obj' ? 1 : e === '3mf' || e === 'ply' || e === 'stl' ? 2 : 9; };
@@ -50,7 +51,7 @@ export default function App() {
         const items = await loadSession();
         const opened: Opened[] = [];
         for (const { file, siblings } of items) {
-          const head = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
+          const head = new Uint8Array(await file.slice(0, 4096).arrayBuffer());
           opened.push({ file, kind: detectFormat(file.name, head), siblings });
         }
         if (opened.length) setStack(opened);
@@ -64,7 +65,7 @@ export default function App() {
   const wipe = () => { setStack([]); clearSession().catch(() => {}); };
 
   const open = useCallback(async (file: File, replace: boolean, siblings?: File[]) => {
-    const head = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
+    const head = new Uint8Array(await file.slice(0, 4096).arrayBuffer());
     const o: Opened = { file, kind: detectFormat(file.name, head), siblings: siblings?.filter((f) => f !== file) };
     setStack((s) => (replace ? [o] : [...s, o]));
     window.scrollTo(0, 0);
@@ -201,6 +202,8 @@ function Viewer({ o, openChild, canOpen, canOpenName }: { o: Opened; openChild: 
     case 'eml': return <EmlViewer file={file} onOpen={openChild} canOpen={canOpen} />;
     case 'msg': return <MsgViewer file={file} onOpen={openChild} canOpen={canOpen} />;
     case 'stl': case 'step': case 'iges': case 'u3d': return <CadViewer file={file} kind={kind} />;
+    case 'ifc': return <IfcViewer file={file} />;
+    case 'bimnative': return <ErrorBox>{t('Revit/Archicad形式は開けません。IFCで書き出してください')}<br />{t('Revit の場合は［ファイル］→［書き出し］→［IFC］、Archicad の場合は［ファイル］→［名前を付けて保存］で IFC を選ぶと、このビューアで開けるファイルになります。')}</ErrorBox>;
     case 'dxf': return <DxfViewer file={file} />;
     case 'csv': return <SheetViewer file={file} csv />;
     case 'image': return <ImageViewer file={file} />;
