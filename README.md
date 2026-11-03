@@ -36,6 +36,8 @@ TXT / LOG / INI などは文字コードを自動判定します（UTF-8 / UTF-1
 | Mail | MBOX | 対応（日付・差出人・件名の一覧、件名で EML 表示。ISO-2022-JP / Shift_JIS / UTF-8） | 自前 ＋ postal-mime |
 | CAD | OBJ（+MTL）/ 3MF / glTF / GLB / PLY | 対応（同時に選んだ MTL・テクスチャ・.bin を使う。Draco 圧縮の glTF も可） | Three.js（OBJLoader / MTLLoader / 3MFLoader / GLTFLoader / DRACOLoader / PLYLoader） |
 | Font | TTF / OTF / WOFF / WOFF2 | 対応（情報、日本語・英語の見本、文字の入力、グリフ一覧、可変フォントの軸） | fontkit |
+| BIM | IFC / IFCZIP（IFC2x3・IFC4・IFC4.3） | 対応（色・透明度、空間構造（敷地・建物・階）と IFC クラス別の件数、属性（Pset・数量・タイプ・分類・材料・GlobalId）、非表示・これだけ表示、階の切替、断面、2 点間の距離。IfcSpace は最初は非表示。形状の計算は Web Worker 内。スマホでは 80MB を超えると確認してから開く。上限 1.5GB） | web-ifc（MPL-2.0、未改変の WASM を /vendor/web-ifc から配信）＋ Three.js（BatchedMesh） |
+| BIM | RVT / RFA / RTE / RFT（Revit）・PLN / PLA / GSM / TPL（Archicad） | 開けない形式として「IFC で書き出してください」と書き出し方を案内 | — |
 
 Word・Excel・PowerPoint・DWG は表示品質が基準に届かないため非対応です（詳細は OFFICE.md）。AVI・WMV・FLV もブラウザで再生できず、同梱できる変換手段（ffmpeg.wasm は約 30 MB・GPL/LGPL の構成・低速）がないため非対応です。いずれも開くと未対応ファイルとして案内します。「準備中」の形式はありません。
 
@@ -121,4 +123,4 @@ npx wrangler@3 pages deploy dist --project-name local-viewer --branch main
 カスタムドメイン `view.a-ef.com` は、Cloudflare Pages のカスタムドメインと CNAME（`view` → `local-viewer.pages.dev`）で設定しています。
 
 ## 対象外（MVP）
-AI 要約、OCR、編集、保存、変換、寸法測定、図面比較、注釈、会員登録。
+AI 要約、OCR、編集、保存、変換、寸法測定（BIM の 2 点間の距離だけは 2026-11-03 ユーザー承認で対象）、図面比較、注釈、会員登録。
