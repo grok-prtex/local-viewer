@@ -3,6 +3,7 @@ const common3d = 'ドラッグで回転、右ドラッグ（2 本指）で移動
 export const PAGES = [
   {
     slug: 'step', name: 'STEP', exts: ['step', 'stp'], group: 'CAD',
+    trouble: [['「3D モデルを読み込めませんでした。ファイルが壊れているか、対応していない書式の可能性があります。」と出る', 'STEP として読み取れない内容です。書き出し元で STEP（AP214 または AP242）として書き出し直してください。']],
     title: 'STEP ファイル（.step / .stp）をブラウザで開く無料ビューア',
     desc: 'STEP（.step / .stp）の 3D CAD データを、ソフトのインストールやアップロードなしにブラウザだけで表示します。部品の選択、ゴースト表示、ワイヤーフレームに対応しています。',
     lead: '取引先から届いた STEP ファイルを、CAD ソフトがないパソコンでもすぐに確認できます。形状の計算は OpenCascade（WebAssembly）でお使いのブラウザの中だけで行い、ファイルを外部へ送ることはありません。',
@@ -26,6 +27,7 @@ export const PAGES = [
   },
   {
     slug: 'stl', name: 'STL', exts: ['stl'], group: 'CAD',
+    trouble: [['「3D モデルを読み込めませんでした。」と出る', '三角形を 1 つも含まない STL など、形状として読み取れない STL では表示できません。書き出し元でもう一度 STL を書き出してください。']],
     title: 'STL ファイルをブラウザで開く無料 3D ビューア',
     desc: 'STL（アスキー・バイナリ）の 3D データを、アップロードなしにブラウザだけで表示します。3D プリント前の形状確認に使えます。',
     lead: '3D プリンター用の STL を、スライサーを起動せずにすぐ確認できます。アスキー形式とバイナリ形式の両方に対応しています。',
@@ -37,6 +39,8 @@ export const PAGES = [
   },
   {
     slug: 'ifc', name: 'IFC（BIM）', exts: ['ifc', 'ifczip'], group: 'BIM',
+    trouble: [['.rvt（Revit）や .pln（Archicad）を開くと「Revit/Archicad形式は開けません。IFCで書き出してください」と出る', 'このビューアは IFC だけを読みます。画面に出る手順（Revit は［ファイル］→［書き出し］→［IFC］、Archicad は［ファイル］→［名前を付けて保存］で IFC）で書き出したファイルを開いてください。'], ['一部の要素が表示されない', '形状を計算できなかった要素は、件数を画面に表示したうえで省き、ほかの要素は表示します。'], ['部屋（IfcSpace）が見えない', '初期状態では非表示です。画面上部の「空間（IfcSpace）」で表示できます。']],
+    articles: [['ブラウザで IFC を安全に表示する：CSP で外部通信を禁止し、web-ifc を Worker で動かす', 'https://zenn.dev/grok_prtex/articles/local-viewer-local-only-ifc'], ['web-ifc 13 バージョンを同じ IFC で比べた検証ログ（0.0.50〜0.0.78）', 'https://zenn.dev/grok_prtex/articles/webifc-version-compare']],
     title: 'IFC（BIM）ファイルをブラウザで開く無料ビューア（IFC2x3 / IFC4 / IFC4.3）',
     desc: 'IFC・IFCZIP の BIM モデルを、アップロードなしにブラウザだけで表示します。階の切り替え、断面、要素の属性、2 点間の距離に対応しています。',
     lead: '設計事務所や設備メーカーから届いた IFC を、BIM ソフトがなくても確認できます。IFC2x3、IFC4、IFC4.3 と、圧縮された IFCZIP に対応しています。解析は web-ifc（WebAssembly）でブラウザの中だけで行います。',
@@ -49,6 +53,7 @@ export const PAGES = [
   },
   {
     slug: 'dxf', name: 'DXF', exts: ['dxf'], group: 'CAD',
+    trouble: [['「DXF を読み込めませんでした。バイナリ DXF には対応していません。」と出る', 'バイナリ形式の DXF です。CAD 側でテキスト（ASCII）形式の DXF として保存し直してください。'], ['.dwg を開くと「この形式のファイルには、まだ対応していません。」と出る', 'DWG には対応していません。DXF で書き出したファイルを開いてください。'], ['開いたら図枠だけが表示される', 'レイアウト（ペーパー空間）がある図面は、レイアウト表示で開きます。画面上部のボタンでモデルに切り替えられます。']],
     title: 'DXF 図面をブラウザで開く無料ビューア',
     desc: 'DXF の 2D 図面を、CAD ソフトやアップロードなしにブラウザだけで表示します。レイヤーの切り替え、モデルとレイアウトの切り替えに対応しています。',
     lead: 'AutoCAD などで作られた DXF 図面を、CAD ソフトがないパソコンやスマートフォンでも確認できます。日本語の文字も表示します。',

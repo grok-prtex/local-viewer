@@ -59,7 +59,7 @@ ${body}
 `;
 }
 const crumbs = (items) => (!ORIGIN ? null : { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: ORIGIN + path })) });
-const related = (except) => `<ul class="related">${PAGES.filter((p) => p.slug !== except).map((p) => `<li><a href="/formats/${p.slug}/">${esc(p.name)}<span class="mono">${p.exts.map((x) => '.' + x).join(' ')}</span></a></li>`).join('')}</ul>`;
+const related = (except, group) => `<ul class="related">${PAGES.filter((p) => p.slug !== except).sort((a, b) => (b.group === group) - (a.group === group)).map((p) => `<li><a href="/formats/${p.slug}/">${esc(p.name)}<span class="mono">${p.exts.map((x) => '.' + x).join(' ')}</span></a></li>`).join('')}</ul>`;
 
 const urls = [{ loc: ORIGIN + '/', pri: '1.0' }, { loc: ORIGIN + '/formats/', pri: '0.8' }];
 for (const p of PAGES) {
@@ -76,10 +76,14 @@ for (const p of PAGES) {
 <ol class="steps"><li><a href="/">なんでもローカルビューア</a>を開きます。</li><li>${esc(p.name)} のファイル（<span class="exts">${p.exts.map((x) => '.' + x).join(' / ')}</span>）を画面にドロップするか、「ファイルを選択」から選びます。</li><li>その場で表示されます。「閉じる／消去」を押すと、ブラウザ内に一時保存したファイルもすぐに消去します。</li></ol>
 <h2>ファイルを送らないしくみ</h2>
 <p>読み込んだファイルは、お使いのブラウザの中だけで解析して表示します。ファイルをサーバーへアップロードすることは一切ありません。通信の制限はブラウザのセキュリティ設定（Content-Security-Policy）でも強制しています。ソースコードは公開しており、公開中のファイルがソースからビルドしたものと同じかどうかを誰でも確かめられます。</p>
-<h2>よくある質問</h2>
+${p.trouble ? `<h2>うまく開けないとき</h2>
+<dl class="faq">${p.trouble.map(([q, a]) => `<dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join('')}</dl>
+` : ''}<h2>よくある質問</h2>
 <dl class="faq">${p.faq.map(([q, a]) => `<dt>${esc(q)}</dt><dd>${esc(a)}</dd>`).join('')}</dl>
-<h2>ほかの対応形式</h2>
-${related(p.slug)}`;
+${ORIGIN && p.articles ? `<h2>技術的な解説</h2>
+<ul>${p.articles.map(([t, u]) => `<li><a href="${esc(u)}">${esc(t)}</a></li>`).join('')}</ul>
+` : ''}<h2>ほかの対応形式</h2>
+${related(p.slug, p.group)}`;
   const jsonld = [
     crumbs([['トップ', '/'], ['対応形式の案内', '/formats/'], [p.name, path]]),
     { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: p.faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
