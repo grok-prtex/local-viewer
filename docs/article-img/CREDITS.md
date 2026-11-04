@@ -1,0 +1,4 @@
+# Credits / 画像に写っているサンプルデータの出典
+
+- `ifc-castle.png`: 表示している IFC は buildingSMART Community「Community-Sample-Test-Files」の Schependomlaan（`IFC 2.3.0.1 (IFC 2x3)/Schependomlaan/Design model IFC/IFC Schependomlaan.ifc`）です。
+  Source: https://github.com/buildingsmart-community/Community-Sample-Test-Files — licensed under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). スクリーンショットは本リポジトリで作成したもので、元データは改変していません。
