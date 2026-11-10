@@ -47,6 +47,7 @@
   --danger:       #D1473B;
   --danger-wash:  #FBE9E7;
   --danger-line:  #F2C4BE;
+  --danger-ink:   #9B2C24;  /* body text on --danger-wash (≥4.5:1) */
 
   --success:      var(--signal);
   --success-wash: var(--signal-wash);
@@ -106,13 +107,13 @@
   --sp-24: 96px;
 
   /* ----------------------------------------------------------
-     RADII — squared-off, mechanical
+     RADII — friendly, still precise (buttons ≥8px, cards 12–16px+)
      ---------------------------------------------------------- */
-  --r-xs: 3px;
-  --r-sm: 5px;
-  --r-md: 7px;     /* default control radius */
-  --r-lg: 10px;    /* cards / panels */
-  --r-xl: 14px;    /* large surfaces */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;     /* default control / button radius */
+  --r-lg: 14px;    /* cards / panels / 3D frame */
+  --r-xl: 18px;    /* large surfaces (drop zone) */
   --r-pill: 999px;
 
   /* ----------------------------------------------------------
@@ -171,6 +172,7 @@
   --danger:       #D1473B;
   --danger-wash:  #FBE9E7;
   --danger-line:  #F2C4BE;
+  --danger-ink:   #9B2C24;
   --success:      var(--signal);
   --success-wash: var(--signal-wash);
   --success-line: var(--signal-line);
@@ -230,6 +232,7 @@
   --danger:       #E36A5E;
   --danger-wash:  #321613;
   --danger-line:  #5C2922;
+  --danger-ink:   #E36A5E;  /* 5.15:1 on --danger-wash */
 
   --success:      var(--signal);
   --success-wash: var(--signal-wash);
@@ -280,6 +283,7 @@
     --danger:       #E36A5E;
     --danger-wash:  #321613;
     --danger-line:  #5C2922;
+    --danger-ink:   #E36A5E;
     --success:      var(--signal);
     --success-wash: var(--signal-wash);
     --success-line: var(--signal-line);

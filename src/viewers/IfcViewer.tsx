@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { useEffect, useMemo, useRef, useState, useCallback, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import * as THREE from 'three';
 import { FreeControls } from './freeControls';
 import { ErrorBox } from '../ui';
@@ -288,11 +288,15 @@ function IfcScene({ d, worker, ms }: { d: Done; worker: Worker; ms: number }) {
   const showAll = () => { setHidden(new Set(spaces)); setIsolate(null); setStorey(0); };
   const name = (id: number) => tree.nodes[id]?.name || '';
   const selName = sel != null ? `${name(sel) || t('（名前なし）')}（${typeOf(sel)}）` : '';
+  const isolateSel = () => { if (sel == null) return; setIsolate(new Set([sel])); setTimeout(() => api.current?.fit(), 0); };
+  const clearIsolate = () => { setIsolate(null); setTimeout(() => api.current?.fit(), 0); };
 
   return (
     <div className="three-wrap ifc" data-testid="ifc-viewer" data-elements={d.elements} data-schema={d.schema} data-ms={Math.round(ms)}>
       <div className="toolbar tb3d">
         <button onClick={() => api.current?.fit()} data-testid="ifc-fit">{t('全体表示')}</button>
+        {sel != null && !isolate && <button onClick={isolateSel} data-testid="ifc-isolate">{t('これだけ表示')}</button>}
+        {isolate && <button onClick={clearIsolate} data-testid="ifc-unisolate">{t('ほかの要素も表示に戻す')}</button>}
         <label className="ifc-storey">
           <span>{t('階')}</span>
           <select value={storey} onChange={(e) => { setStorey(+e.target.value); setTimeout(() => api.current?.fit(), 0); }} data-testid="ifc-storey">
@@ -319,7 +323,15 @@ function IfcScene({ d, worker, ms }: { d: Done; worker: Worker; ms: number }) {
         </div>
       )}
       <div className="three-layout ifc-layout">
-        <div className="three-host" ref={host} data-testid="three-host" />
+        <div className="three-stage">
+          <div className="three-host" ref={host} data-testid="three-host" />
+          {isolate && (
+            <div className="ifc-isolate-bar" role="status">
+              <span>{t('選んだ要素だけを表示しています')}</span>
+              <button onClick={clearIsolate}>{t('ほかの要素も表示に戻す')}</button>
+            </div>
+          )}
+        </div>
         <aside className="ifc-side">
           {sel != null && (
             <div className="ifc-props" data-testid="ifc-props">
@@ -327,7 +339,8 @@ function IfcScene({ d, worker, ms }: { d: Done; worker: Worker; ms: number }) {
                 <b>{selName}</b>
                 <div className="ifc-props-actions">
                   <button onClick={() => { toggle([sel], false); setSel(null); }} data-testid="ifc-hide">{t('非表示')}</button>
-                  <button onClick={() => { setIsolate(new Set([sel])); setTimeout(() => api.current?.fit(), 0); }} data-testid="ifc-isolate">{t('これだけ表示')}</button>
+                  {!isolate && <button onClick={isolateSel}>{t('これだけ表示')}</button>}
+                  {isolate && <button onClick={clearIsolate}>{t('ほかの要素も表示に戻す')}</button>}
                   <button className="ghost" onClick={() => setSel(null)}>{t('選択解除')}</button>
                 </div>
               </div>
@@ -343,9 +356,8 @@ function IfcScene({ d, worker, ms }: { d: Done; worker: Worker; ms: number }) {
         </aside>
       </div>
       {d.elements === 0 && <p className="picked" role="status" data-testid="ifc-empty">{t('この IFC には形状のある要素が含まれていません（プロジェクトや敷地などの情報だけのファイルです）。構造の一覧で中身を確認できます。')}</p>}
-      {isolate && <p className="picked"><button onClick={() => { setIsolate(null); setTimeout(() => api.current?.fit(), 0); }} data-testid="ifc-unisolate">{t('ほかの要素も表示に戻す')}</button></p>}
       {measure && <p className="picked" data-testid="ifc-distance">{dist == null ? t('面上の 2 点をクリック（タップ）すると、その間の直線距離を表示します。') : <>{t('距離：')}<b>{formatDistance(dist)}</b></>}</p>}
-      <p className="hint">{t('クリック（タップ）で要素を選ぶと属性を表示します。ドラッグで回転、右ドラッグ（2本指）で移動、ホイール（ピンチ）で拡大縮小、ダブルクリックでその点を回転中心にします。')}{d.header.app ? ' · ' + t('作成：{0}', d.header.app) : ''}</p>
+      <p className="hint">{t('クリック（タップ）で要素を選ぶと属性を表示します。キーボードでは、右の構造一覧で名前を選ぶと 3D でも同じ要素が選ばれます。ドラッグで回転、右ドラッグ（2本指）で移動、ホイール（ピンチ）で拡大縮小、ダブルクリックでその点を回転中心にします。')}{d.header.app ? ' · ' + t('作成：{0}', d.header.app) : ''}</p>
     </div>
   );
 }
@@ -353,8 +365,21 @@ function IfcScene({ d, worker, ms }: { d: Done; worker: Worker; ms: number }) {
 /** 空間構造（敷地 → 建物 → 階）と、その中の要素を IFC クラスごとに件数付きで表示します */
 function IfcTreeView({ tree, has, typeOf, hidden, toggle, onPick, sel }: { tree: IfcTree; has: (id: number) => boolean; typeOf: (id: number) => string; hidden: Set<number>; toggle: (ids: number[], show: boolean) => void; onPick: (id: number) => void; sel: number | null }) {
   const total = useMemo(() => collectMeshIds(tree, tree.root, has).length + tree.orphans.length, [tree, has]);
+  const onTreeKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    const items = [...e.currentTarget.querySelectorAll<HTMLElement>('[data-ifc-id]')];
+    if (!items.length) return;
+    e.preventDefault();
+    const cur = items.findIndex((el) => el === document.activeElement);
+    const from = cur >= 0 ? cur : Math.max(0, items.findIndex((el) => el.dataset.ifcId === String(sel)));
+    const next = e.key === 'ArrowDown' ? Math.min(items.length - 1, from + 1) : Math.max(0, from - 1);
+    const id = Number(items[next].dataset.ifcId);
+    items[next].focus();
+    items[next].scrollIntoView({ block: 'nearest' });
+    if (Number.isFinite(id)) onPick(id);
+  };
   return (
-    <div className="tree ifc-tree" data-testid="model-tree">
+    <div className="tree ifc-tree" data-testid="model-tree" tabIndex={0} onKeyDown={onTreeKey}>
       <div className="label mono">{t('構造')} · {t('{0} 要素', total.toLocaleString())}</div>
       <ul>
         {tree.nodes[tree.root] && <SpatialItem id={tree.root} depth={0} {...{ tree, has, typeOf, hidden, toggle, onPick, sel }} />}
@@ -378,6 +403,7 @@ function SpatialItem({ id, depth, ...p }: TP & { id: number; depth: number }) {
   const spatialKids = n.children.filter((c) => SPATIAL.test(p.tree.nodes[c]?.type ?? ''));
   const elems = [...n.elements, ...n.children.filter((c) => !spatialKids.includes(c))];
   const own = useMemo(() => elems.flatMap((e) => collectMeshIds(p.tree, e, p.has)), [elems.join(), p.tree, p.has]);
+  useEffect(() => { if (p.sel != null && all.includes(p.sel)) setOpen(true); }, [p.sel, all]);
   return (
     <li>
       <div className="tree-row">
@@ -394,6 +420,7 @@ function SpatialItem({ id, depth, ...p }: TP & { id: number; depth: number }) {
 
 function TypeGroups({ ids, label, ...p }: Omit<TP, 'has'> & { ids: number[]; label: string }) {
   const [open, setOpen] = useState(false);
+  useEffect(() => { if (p.sel != null && ids.includes(p.sel)) setOpen(true); }, [p.sel, ids]);
   return (
     <li>
       <div className="tree-row">
@@ -413,6 +440,11 @@ function TypeGroupsInner({ ids, ...p }: Omit<TP, 'has'> & { ids: number[] }) {
 function TypeItem({ type, ids, ...p }: Omit<TP, 'has'> & { type: string; ids: number[] }) {
   const [open, setOpen] = useState(false);
   const LIMIT = 500;
+  useEffect(() => { if (p.sel != null && ids.includes(p.sel)) setOpen(true); }, [p.sel, ids]);
+  useEffect(() => {
+    if (!open || p.sel == null || !ids.includes(p.sel)) return;
+    document.querySelector<HTMLElement>(`.ifc-tree [data-ifc-id="${p.sel}"]`)?.scrollIntoView({ block: 'nearest' });
+  }, [open, p.sel, ids]);
   return (
     <li>
       <div className="tree-row">
@@ -424,7 +456,7 @@ function TypeItem({ type, ids, ...p }: Omit<TP, 'has'> & { type: string; ids: nu
           <li key={id}><div className={'tree-row' + (p.sel === id ? ' sel' : '')}>
             <span className="twisty" />
             <label><input type="checkbox" checked={!p.hidden.has(id)} onChange={() => p.toggle([id], p.hidden.has(id))} /></label>
-            <button className="linkish" onClick={() => p.onPick(id)}>{p.tree.nodes[id]?.name || t('（名前なし）')}</button>
+            <button className="linkish" data-ifc-id={id} tabIndex={p.sel === id ? 0 : -1} aria-current={p.sel === id ? 'true' : undefined} onClick={() => p.onPick(id)}>{p.tree.nodes[id]?.name || t('（名前なし）')}</button>
           </div></li>
         ))}
         {ids.length > LIMIT && <li className="muted">{t('ほか {0} 件（3D 画面でクリックすると選べます）', ids.length - LIMIT)}</li>}

@@ -498,3 +498,20 @@ test('Access MDB / ACCDB', async ({ page }) => {
   await expect(page.getByTestId('access-tables')).toContainText('Table1');
   await expect(page.getByTestId('access-grid').locator('td').first()).toBeVisible();
 });
+
+test('スキップリンクでドロップゾーンへ届く', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('drop-zone')).toBeVisible();
+  await page.keyboard.press('Tab');
+  await expect(page.getByTestId('skip-open')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('drop-zone')).toBeFocused();
+});
+
+test('閉じる／消去のあとフォーカスはドロップゾーンへ戻る', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('file-input').setInputFiles({ name: 'note.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') });
+  await expect(page.getByTestId('file-name')).toHaveText('note.txt');
+  await page.getByTestId('clear').click();
+  await expect(page.getByTestId('drop-zone')).toBeFocused();
+});

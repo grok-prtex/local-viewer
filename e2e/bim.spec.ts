@@ -42,9 +42,20 @@ test('IFC4：形状・構造・属性・非表示/これだけ表示・階・断
   await expect(props).toContainText('テスト分類');
   await expect(props).toContainText('コンクリート');
   await page.screenshot({ path: `${SHOTS}/bim-props.png` });
+  const cb = await tree.locator('input[type=checkbox]').first().evaluate((el) => {
+    const r = (el as HTMLElement).getBoundingClientRect();
+    return { w: r.width, h: r.height };
+  });
+  expect(cb.w, 'checkbox width').toBeGreaterThanOrEqual(24);
+  expect(cb.h, 'checkbox height').toBeGreaterThanOrEqual(24);
   await page.getByTestId('ifc-isolate').click();
-  await expect(page.getByTestId('ifc-unisolate')).toBeVisible();
-  await page.getByTestId('ifc-unisolate').click();
+  const un = page.getByTestId('ifc-unisolate');
+  await expect(un).toBeVisible();
+  const box = await un.boundingBox();
+  expect(box).toBeTruthy();
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(860);
+  await un.click();
   const opts = await page.getByTestId('ifc-storey').locator('option').allTextContents();
   expect(opts.join()).toContain('1階');
   await page.getByTestId('ifc-storey').selectOption({ label: opts.find((o) => o.includes('2階'))! });

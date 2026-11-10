@@ -71,7 +71,34 @@ export default function App() {
     return () => clearInterval(t);
   }, []);
   useEffect(() => { if (restored) saveSession(stack.map((o) => ({ file: o.file, siblings: o.siblings }))).catch(() => {}); }, [stack, restored]);
-  const wipe = () => { emit('feature_use', { feature: 'clear' }); setStack([]); clearSession().catch(() => {}); };
+  const dropRef = useRef<HTMLDivElement>(null);
+  const focusDropAfterClose = useRef(false);
+  const goHome = (erase: boolean) => {
+    setStack([]);
+    if (erase) { emit('feature_use', { feature: 'clear' }); clearSession().catch(() => {}); }
+    focusDropAfterClose.current = true;
+  };
+  const pendingJump = useRef(false);
+  const focusOpenTarget = () => {
+    const el = document.getElementById('lv-open') ?? dropRef.current;
+    if (!el) return false;
+    el.focus();
+    el.scrollIntoView({ block: 'center' });
+    return true;
+  };
+  useEffect(() => {
+    if (current || !restored) return;
+    if (focusDropAfterClose.current || pendingJump.current) {
+      if (focusOpenTarget()) {
+        focusDropAfterClose.current = false;
+        pendingJump.current = false;
+      }
+    }
+  }, [current, restored]);
+  const jumpToOpen = () => {
+    pendingJump.current = true;
+    if (focusOpenTarget()) pendingJump.current = false;
+  };
 
   const open = useCallback(async (file: File, replace: boolean, siblings?: File[], via = 'picker') => {
     const head = new Uint8Array(await file.slice(0, 4096).arrayBuffer());
@@ -102,8 +129,11 @@ export default function App() {
 
   return (
     <div className={'app' + (drag ? ' dragging' : '')}>
+      <button type="button" className="skip-link" data-testid="skip-open"
+        onClick={jumpToOpen}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jumpToOpen(); } }}>{t('ファイルを開く')}</button>
       <header className="top">
-        <a className="brand" href="/" onClick={(e) => { e.preventDefault(); setStack([]); }}>
+        <a className="brand" href="/" onClick={(e) => { e.preventDefault(); goHome(false); }}>
           <span className="title">{t('なんでもローカルビューア')}</span>
         </a>
         <div className="privacy-wrap">
@@ -116,12 +146,12 @@ export default function App() {
       <main key={lang}>
         {!restored ? <Loading>{t('準備しています')}</Loading> : !current ? (
           <>
-            <section className={'drop' + (drag ? ' over' : '')} onClick={() => input.current?.click()} data-testid="drop-zone"
-              role="button" tabIndex={0} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && input.current?.click()}>
+            <div className={'drop' + (drag ? ' over' : '')} onClick={() => input.current?.click()} data-testid="drop-zone" id="lv-open"
+              ref={dropRef} role="button" tabIndex={0} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && input.current?.click()}>
               <div className="drop-title">{t('ファイルをここにドロップしてください')}</div>
               <div className="drop-sub">{t('または')} <span className="link">{t('ファイルを選択')}</span>{t('します') && ' ' + t('します')}</div>
               <div className="drop-note">{t('「このファイル、開けない」と思ったら、まずここに入れてみてください。')}</div>
-            </section>
+            </div>
             <section className="formats">
               <h2>{t('対応形式')}</h2>
               <div className="groups">
@@ -144,6 +174,7 @@ export default function App() {
               <h2>{t('しくみ')}</h2>
               <p>{t('読み込んだファイルは、お使いのブラウザの中だけで解析して表示します。ファイルをサーバーへアップロードすることは一切ありません。再読み込みしても表示が消えないよう、開いたファイルはこのタブを閉じるまでブラウザ内（IndexedDB）に一時的に残します。「閉じる／消去」を押すと、すぐに消去します。')}</p>
               <p>{t('通信の制限はブラウザのセキュリティ設定（Content-Security-Policy）でも強制しているため、万一の不具合があってもファイルの内容が外部へ送られることはありません。')}</p>
+              <p>{t('ブラウザの開発者ツールの「ネットワーク」で、ファイルを開いたときに外部のサイトへ通信していないことを確認できます。')}</p>
             </section>
             <div className="site-slot" ref={siteSlot} data-testid="site-slot" />
           </>
@@ -158,8 +189,8 @@ export default function App() {
                 </div>
               </div>
               <div className="head-actions">
-                <button onClick={() => input.current?.click()}>{t('別のファイルを開く')}</button>
-                <button className="ghost" onClick={wipe} data-testid="clear">{t('閉じる／消去')}</button>
+                <button id="lv-open" onClick={() => input.current?.click()}>{t('別のファイルを開く')}</button>
+                <button className="ghost" onClick={() => goHome(true)} data-testid="clear">{t('閉じる／消去')}</button>
               </div>
             </div>
             <div className="viewer-body" ref={body} key={stack.length + current.file.name}>
