@@ -4,9 +4,9 @@ import { Progress } from '../progress';
 import { attachZoomGestures } from '../gesture';
 import { t } from '../i18n';
 import {
-  PSD_MAX_BYTES, PSD_MAX_PIXELS, psdHeader, psdVersion,
+  PSD_MAX_BYTES, PSD_MAX_PIXELS, PSD_SAFE_CANVAS_PIXELS, psdHeader, psdVersion,
   countLayers, initialVisibility, visibilityChanged, ancestorHidden,
-  visualOrder, type LayerNode, type LayerKind,
+  visualOrder, previewBudgetFor, downscaleRgba, type LayerNode, type LayerKind,
 } from '../adobe';
 
 type Pixel = { width: number; height: number; data: Uint8ClampedArray };
@@ -21,10 +21,32 @@ function kindLabel(k: LayerKind): string {
   return '';
 }
 
-function pixelsToUrl(p: Pixel): Promise<{ url: string; w: number; h: number }> {
-  const c = document.createElement('canvas'); c.width = p.width; c.height = p.height;
-  c.getContext('2d')!.putImageData(new ImageData(p.data, p.width, p.height), 0, 0);
-  return new Promise((res, rej) => c.toBlob((b) => (b ? res({ url: URL.createObjectURL(b), w: p.width, h: p.height }) : rej(new Error('toBlob'))), 'image/png'));
+function pixelsToUrl(p: Pixel, logicalW: number, logicalH: number): Promise<{ url: string; w: number; h: number }> {
+  let w = p.width, h = p.height, data = p.data;
+  if (w * h > PSD_SAFE_CANVAS_PIXELS) {
+    const s = Math.sqrt(PSD_SAFE_CANVAS_PIXELS / (w * h));
+    const dw = Math.max(1, Math.floor(w * s));
+    const dh = Math.max(1, Math.floor(h * s));
+    data = downscaleRgba(data, w, h, dw, dh);
+    w = dw;
+    h = dh;
+  }
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  c.getContext('2d')!.putImageData(new ImageData(data, w, h), 0, 0);
+  return new Promise((res, rej) => c.toBlob((b) => (b ? res({ url: URL.createObjectURL(b), w: logicalW, h: logicalH }) : rej(new Error('toBlob'))), 'image/png'));
+}
+
+function currentPreviewBudget() {
+  return previewBudgetFor({
+    minSide: Math.min(window.innerWidth, window.innerHeight, screen.width, screen.height),
+    coarsePointer: window.matchMedia?.('(pointer: coarse)')?.matches ?? false,
+    deviceMemoryGb: (() => {
+      const v = Reflect.get(navigator, 'deviceMemory');
+      return typeof v === 'number' && v > 0 ? v : undefined;
+    })(),
+  });
 }
 
 function errMessage(code: string): string {
@@ -96,10 +118,10 @@ export default function PsdViewer({ file }: { file: File }) {
       setStage('解析中');
       const buf = await file.arrayBuffer();
       if (cancelled.current) throw new Error('cancelled');
-      const opened = await send({ type: 'open', buf }, [buf]) as {
+      const opened = await send({ type: 'open', buf, budget: currentPreviewBudget() }, [buf]) as {
         tree: LayerNode[]; image: Pixel; colorConverted: boolean; toggleDisabled: boolean; width: number; height: number;
       };
-      const page = await pixelsToUrl(opened.image);
+      const page = await pixelsToUrl(opened.image, opened.width, opened.height);
       if (cancelled.current) { URL.revokeObjectURL(page.url); throw new Error('cancelled'); }
       origUrl.current = page.url;
       shownUrl.current = page.url;
@@ -175,7 +197,9 @@ export default function PsdViewer({ file }: { file: File }) {
   }, [ready, shown]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const showPixels = async (p: Pixel, keepOrig = false) => {
-    const page = await pixelsToUrl(p);
+    const logicalW = orig?.w ?? p.width;
+    const logicalH = orig?.h ?? p.height;
+    const page = await pixelsToUrl(p, logicalW, logicalH);
     if (shownUrl.current && shownUrl.current !== origUrl.current) URL.revokeObjectURL(shownUrl.current);
     if (!keepOrig) shownUrl.current = page.url;
     setShown(page);
@@ -196,7 +220,7 @@ export default function PsdViewer({ file }: { file: File }) {
       if (!layersReady.current) {
         setLoadingLayers(true);
         setStage('レイヤーを読み込んでいます…');
-        await send({ type: 'load-layers' });
+        await send({ type: 'load-layers', budget: currentPreviewBudget() });
         layersReady.current = true;
         setLoadingLayers(false);
       }

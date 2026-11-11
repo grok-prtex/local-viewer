@@ -1,6 +1,8 @@
 import { test, expect, type Page, type Request } from '@playwright/test';
-import { readFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, unlinkSync } from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
+import { makeLargePsd } from '../tests/helpers/makeLargePsd';
 
 const FX = path.resolve('tests/fixtures');
 const SHOTS = process.env.SHOTS_DIR ?? path.resolve('../shots');
@@ -13,7 +15,7 @@ function watch(page: Page, base: string) {
   return {
     problems,
     assertClean(fixture: string) {
-      const bytes = readFileSync(path.join(FX, fixture));
+      const bytes = readFileSync(path.isAbsolute(fixture) ? fixture : path.join(FX, fixture));
       const probe = bytes.subarray(0, Math.min(64, bytes.length)).toString('latin1');
       for (const r of reqs) {
         const u = new URL(r.url());
@@ -82,4 +84,33 @@ test('.psb の統合画像とレイヤーパネル', async ({ page, baseURL }) =
   await expect(page.getByTestId('psd-approx')).toHaveCount(0);
   await page.screenshot({ path: `${SHOTS}/adobe-psb.png` });
   w.assertClean('adobe/src.psb'); expect(w.problems).toEqual([]);
+});
+
+test('大きなイラスト相当の PSD（6000×8000・100 レイヤー）をスマホ幅で切り替えられる', async ({ page, baseURL }) => {
+  test.setTimeout(360_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const tmp = path.join(os.tmpdir(), `lv-large-${Date.now()}.psd`);
+  writeFileSync(tmp, makeLargePsd({ width: 6000, height: 8000, layers: 100 }));
+  const w = watch(page, baseURL!);
+  try {
+    await page.goto('/');
+    await page.getByTestId('file-input').setInputFiles(tmp);
+    await expect(page.getByTestId('img-dims')).toContainText('6000 × 8000', { timeout: 120000 });
+    await expect(page.getByTestId('img')).toBeVisible();
+    await expect(page.getByText('レイヤーの画像データが大きすぎるため')).toHaveCount(0);
+    const top = page.getByRole('checkbox', { name: 'L99' });
+    await expect(top).toBeEnabled();
+    await expect(top).toBeChecked();
+    const src1 = await page.getByTestId('img').getAttribute('src');
+    await top.uncheck();
+    await expect(page.getByTestId('psd-approx')).toBeVisible({ timeout: 30000 });
+    await expect(page.getByText('レイヤーを読み込んでいます…')).toHaveCount(0, { timeout: 300000 });
+    await expect.poll(async () => page.getByTestId('img').getAttribute('src'), { timeout: 30000 }).not.toBe(src1);
+    await expect(page.getByTestId('img')).toBeVisible();
+    await page.screenshot({ path: `${SHOTS}/adobe-psd-large-mobile.png` });
+    w.assertClean(tmp);
+    expect(w.problems).toEqual([]);
+  } finally {
+    try { unlinkSync(tmp); } catch { /* ignore */ }
+  }
 });
