@@ -351,7 +351,7 @@ export const EN: Record<string, string> = {
   "近似表示": "Approximate view",
   "レイヤーの表示を切り替えた画像は、このビューアで重ね直した近似表示です。レイヤー効果・調整レイヤー・マスクなどは反映されません。元の見た目は「元に戻す」で表示できます。": "After toggling layers, the image is re-composited by this viewer and is approximate. Layer effects, adjustment layers, masks, etc. are not applied. Press “Reset to original” to see the original.",
   "レイヤーを読み込んでいます…": "Loading layers…",
-  "レイヤーが多すぎるため、レイヤーごとの表示はできません（統合画像は表示しています）。": "Too many layers to toggle individually (the composite image is shown).",
+  "レイヤーの画像データが大きすぎるため、レイヤーごとの表示はできません（統合画像は表示しています）。": "The layer image data is too large to toggle layers individually (the composite image is shown).",
   "グループ": "Group",
   "テキスト": "Text",
   "調整レイヤー": "Adjustment layer",

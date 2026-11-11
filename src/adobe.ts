@@ -141,12 +141,21 @@ export function ancestorHidden(id: string, vis: Record<string, boolean>): boolea
   return false;
 }
 
-export function estimateLayerBytes(width: number, height: number, layerCount: number): number {
-  return width * height * 4 * layerCount;
+/**
+ * 実際に読み込むレイヤー画像の量（各レイヤーの外接矩形 × 4 バイト）。グループは画像を持たないので数えません。
+ * 合成用のキャンバス（全体サイズ）2 枚分も足します。
+ */
+export function estimateTreeBytes(width: number, height: number, nodes: LayerNode[]): number {
+  let total = width * height * 4 * 2;
+  walkLayers(nodes, (n) => {
+    if (n.kind === 'group') return;
+    total += Math.max(0, n.right - n.left) * Math.max(0, n.bottom - n.top) * 4;
+  });
+  return total;
 }
 
-export function layerToggleTooHeavy(width: number, height: number, layerCount: number): boolean {
-  return estimateLayerBytes(width, height, layerCount) > PSD_LAYER_MEM_LIMIT;
+export function treeToggleTooHeavy(width: number, height: number, nodes: LayerNode[]): boolean {
+  return estimateTreeBytes(width, height, nodes) > PSD_LAYER_MEM_LIMIT;
 }
 
 /** 16bit は上位 8bit、32bit（0–1）は 0–255 に変換します。ガンマは変えません */

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   aiKind, psdVersion, psdHeader, toLayerTree, to8bit, hasCompositeImage,
   initialVisibility, visibilityChanged, ancestorHidden, countLayers,
-  layerToggleTooHeavy, needsColorNote, canvasBlend, PSD_MAX_PIXELS,
+  treeToggleTooHeavy, needsColorNote, canvasBlend, PSD_MAX_PIXELS,
 } from './adobe';
 
 const enc = (s: string) => new TextEncoder().encode(s);
@@ -113,8 +113,15 @@ describe('hasCompositeImage / 上限', () => {
   });
   it('ピクセル上限とレイヤーメモリ上限', () => {
     expect(16384 * 16384).toBe(PSD_MAX_PIXELS);
-    expect(layerToggleTooHeavy(16384, 16384, 8)).toBe(true);
-    expect(layerToggleTooHeavy(100, 100, 3)).toBe(false);
+    const node = (id: string, kind: 'group' | 'raster', l: number, t: number, r: number, b: number, children: never[] = []) =>
+      ({ id, name: id, kind, hidden: false, opacity: 1, blendMode: 'normal', left: l, top: t, right: r, bottom: b, children });
+    // 8 枚がすべて全面サイズなら重すぎる
+    expect(treeToggleTooHeavy(16384, 16384, Array.from({ length: 8 }, (_, i) => node(String(i), 'raster', 0, 0, 16384, 16384)))).toBe(true);
+    expect(treeToggleTooHeavy(100, 100, [node('0', 'raster', 0, 0, 100, 100)])).toBe(false);
+    // 4000x3000 の 300 枚でも、各レイヤーが小さければ切り替えできる（レイヤー数では止めない）
+    expect(treeToggleTooHeavy(4000, 3000, Array.from({ length: 300 }, (_, i) => node(String(i), 'raster', 0, 0, 300, 200)))).toBe(false);
+    // グループは画像を持たないので数えない
+    expect(treeToggleTooHeavy(4000, 3000, Array.from({ length: 300 }, (_, i) => node(String(i), 'group', 0, 0, 4000, 3000)))).toBe(false);
     expect(needsColorNote(4, 8)).toBe(true);
     expect(needsColorNote(3, 16)).toBe(true);
     expect(needsColorNote(3, 8)).toBe(false);

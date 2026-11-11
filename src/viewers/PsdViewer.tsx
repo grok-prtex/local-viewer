@@ -265,7 +265,7 @@ export default function PsdViewer({ file }: { file: File }) {
         </div>
         {panelOpen && (
           <>
-            {toggleOff && <p className="hint note">{t('レイヤーが多すぎるため、レイヤーごとの表示はできません（統合画像は表示しています）。')}</p>}
+            {toggleOff && <p className="hint note">{t('レイヤーの画像データが大きすぎるため、レイヤーごとの表示はできません（統合画像は表示しています）。')}</p>}
             <ul role="tree" aria-label={t('レイヤー（{0}）', n)}>
               {displayTree.map((node) => (
                 <LayerItem key={node.id} n={node} vis={vis} toggleOff={toggleOff} focusId={focusId} setFocusId={setFocusId} onToggle={(id, on) => applyVis({ ...vis, [id]: on })} onKey={onKey} />

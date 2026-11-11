@@ -13,7 +13,7 @@ initializeCanvas(
 
 import {
   toLayerTree, hasCompositeImage, to8bit, canvasBlend, needsColorNote,
-  layerToggleTooHeavy, countLayers, type LayerNode,
+  treeToggleTooHeavy, type LayerNode,
 } from '../adobe';
 
 type Vis = Record<string, boolean>;
@@ -111,7 +111,7 @@ self.onmessage = (e: MessageEvent<{ type: string; buf?: ArrayBuffer; vis?: Vis }
         colorMode: psd.colorMode,
         tree: metaTree,
         colorConverted: needsColorNote(psd.colorMode, psd.bitsPerChannel),
-        toggleDisabled: layerToggleTooHeavy(width, height, countLayers(metaTree)),
+        toggleDisabled: treeToggleTooHeavy(width, height, metaTree),
         image,
       }, tr);
       return;
