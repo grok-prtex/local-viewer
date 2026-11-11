@@ -1,0 +1,9 @@
+These files are unmodified test documents from Agamnentzar/ag-psd (MIT License).
+https://github.com/Agamnentzar/ag-psd
+
+groups.psd     = test/read/groups/src.psd          (groups, one hidden subgroup)
+layers.psd     = test/read/layers/src.psd          (three raster layers)
+text-layer.psd = test/read/text-layer/src.psd      (text layers)
+src.psb        = test/read/psb/src.psb             (PSB / Large Document Format)
+
+Retrieved 2026-11-11 from raw.githubusercontent.com/Agamnentzar/ag-psd/master/…

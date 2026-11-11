@@ -31,7 +31,7 @@ export function imageSub(ext: string, h: Uint8Array): ImageSub | null {
   if (ext === 'tga') return 'tga';
   if (ext === 'heic' || ext === 'heif') return 'heic';
   if (ext === 'jxl') return 'jxl';
-  if (ext === 'psd') return 'psd';
+  if (ext === 'psd' || ext === 'psb') return 'psd';
   const t = ascii(h, 0, Math.min(h.length, 256));
   if (ext === 'svg' || /<svg[\s>]/i.test(t)) return 'svg';
   if (h[0] === 0x89 && t.slice(1, 4) === 'PNG') return 'native';

@@ -27,6 +27,7 @@ const ParquetViewer = lazy(() => import('./viewers/ParquetViewer'));
 const MboxViewer = lazy(() => import('./viewers/MboxViewer'));
 const FontViewer = lazy(() => import('./viewers/FontViewer'));
 const IfcViewer = lazy(() => import('./viewers/IfcViewer'));
+const PsdViewer = lazy(() => import('./viewers/PsdViewer'));
 
 /** siblings: 一緒に選ばれたファイル（OBJ の .mtl・テクスチャ、glTF の .bin・画像など） */
 interface Opened { file: File; kind: FormatKind; siblings?: File[]; via?: string; }
@@ -250,6 +251,7 @@ function Viewer({ o, openChild, canOpen, canOpenName }: { o: Opened; openChild: 
     case 'dxf': return <DxfViewer file={file} />;
     case 'csv': return <SheetViewer file={file} csv />;
     case 'image': return <ImageViewer file={file} />;
+    case 'psd': return <PsdViewer file={file} />;
     case 'video': case 'audio': return <MediaViewer file={file} kind={kind} />;
     case 'text': return <TextViewer file={file} />;
     case 'ipynb': return <NotebookViewer file={file} />;

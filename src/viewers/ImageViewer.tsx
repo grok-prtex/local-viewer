@@ -54,13 +54,6 @@ async function decode(file: File, sub: ImageSub): Promise<{ pages: Page[]; note?
       if (!pages.length) throw new Error('tiff');
       return { pages };
     }
-    case 'psd': {
-      const { readPsd } = await import('ag-psd');
-      const psd = readPsd(buf, { skipLayerImageData: true, skipThumbnail: true, useImageData: true });
-      if (!psd.imageData) throw new Error('psd');
-      if (!(psd.imageData.data instanceof Uint8ClampedArray || psd.imageData.data instanceof Uint8Array)) throw new Error('psd depth');
-      return { pages: [await imageDataToUrl(psd.imageData as { width: number; height: number; data: Uint8ClampedArray })], note: t('合成済みの画像を表示しています（レイヤーごとの表示はしていません）。') };
-    }
     case 'tga': {
       const { TGALoader } = await import('three/examples/jsm/loaders/TGALoader.js');
       const t = new TGALoader().parse(buf) as unknown as { data: Uint8Array; width: number; height: number; flipY: boolean };

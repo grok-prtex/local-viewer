@@ -408,3 +408,26 @@ th:has(> .col-rs) { padding-right: 26px; }
 .ifc-isolate-bar button { flex: none; }
 
 .site-slot:empty { display: none; }
+
+/* Photoshop レイヤーパネル（ModelTree / three-layout に合わせる） */
+.psd-view { display: grid; grid-template-columns: 1fr 280px; gap: var(--sp-3); align-items: start; }
+.psd-stage { min-width: 0; }
+.psd-layers { max-height: 68vh; }
+.psd-layers-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.psd-layers-toggle { border: 0; background: none; padding: 0; min-height: 32px; font: inherit; font-size: var(--fs-sm); font-weight: var(--w-semibold); color: var(--ink); cursor: pointer; text-align: left; }
+.psd-layers .layer-kind { flex: none; width: 1.2em; text-align: center; font-size: var(--fs-xs); font-weight: var(--w-semibold); color: var(--ink-2); }
+.psd-layers .layer-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.psd-layers .tree-row.dimmed { opacity: 0.45; }
+.approx-badge { position: absolute; left: var(--sp-3); top: var(--sp-3); z-index: 2; max-width: min(36rem, calc(100% - var(--sp-6))); pointer-events: auto; }
+.approx-label { display: inline-block; padding: 2px 8px; border-radius: var(--r-pill); background: var(--warn-wash); color: var(--ink); border: 1px solid var(--warn-line); font-size: var(--fs-xs); font-weight: var(--w-semibold); }
+.approx-help { display: none; margin-top: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--surface); color: var(--ink-2); border: 1px solid var(--line); font-size: var(--fs-xs); line-height: var(--lh-snug); }
+.approx-badge:hover .approx-help, .approx-badge:focus-within .approx-help { display: block; }
+@media (max-width: 899px) {
+  .psd-view { grid-template-columns: 1fr; }
+  .psd-layers { max-height: none; }
+  .psd-layers.collapsed ul, .psd-layers.collapsed .hint { display: none; }
+  .approx-help { display: block; }
+}
+@media (min-width: 900px) {
+  .psd-layers-toggle { pointer-events: none; }
+}

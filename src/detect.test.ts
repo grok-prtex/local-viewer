@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { detectFormat, extOf, FORMATS } from './detect';
+import { detectFormat, extOf, FORMATS, formatInfo } from './detect';
 const fx = (n: string) => new Uint8Array(readFileSync(new URL('../tests/fixtures/' + n, import.meta.url)));
 const enc = (s: string) => new TextEncoder().encode(s);
 
@@ -48,9 +48,14 @@ describe('detectFormat', () => {
 describe('画像・動画の判定', () => {
   const m = (n: string) => fx('media/' + n);
   it('画像', () => {
-    for (const n of ['sample.png', 'sample.jpg', 'sample.gif', 'sample.webp', 'sample.heic', 'sample.tif', 'sample.psd', 'sample.cr2', 'sample.jxl', 'sample.svg', 'sample.tga', 'sample.ico', 'sample.bmp'])
+    for (const n of ['sample.png', 'sample.jpg', 'sample.gif', 'sample.webp', 'sample.heic', 'sample.tif', 'sample.cr2', 'sample.jxl', 'sample.svg', 'sample.tga', 'sample.ico', 'sample.bmp'])
       expect(detectFormat(n, m(n)), n).toBe('image');
     expect(detectFormat('noext', m('sample.heic'))).toBe('image');
+    expect(detectFormat('sample.psd', m('sample.psd'))).toBe('psd');
+    expect(detectFormat('sample.psb', m('sample.psd'))).toBe('psd');
+    expect(detectFormat('named.png', m('sample.psd'))).toBe('psd');
+    expect(formatInfo('psd')?.exts).toEqual(['psd', 'psb']);
+    expect(FORMATS.some((f) => f.label === 'Photoshop（PSD / PSB）' && f.ready)).toBe(true);
   });
   it('動画・音声', () => {
     for (const n of ['sample.mp4', 'sample.webm']) expect(detectFormat(n, m(n)), n).toBe('video');

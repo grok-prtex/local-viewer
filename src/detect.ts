@@ -1,9 +1,10 @@
 import { TEXT_LANG, looksText } from './text';
 import { ftypBrand, imageSub, mediaKind } from './media';
+import { psdVersion } from './adobe';
 export type FormatKind =
   | 'pdf' | 'eml' | 'msg' | 'stl' | 'step' | 'iges' | 'u3d' | 'dxf' | 'zip'
   | 'csv' | 'image' | 'video' | 'audio' | 'text' | 'sqlite' | 'access' | 'joblib' | 'ipynb'
-  | 'model3d' | 'archive' | 'tsv' | 'parquet' | 'mbox' | 'font' | 'ifc' | 'bimnative' | 'unknown';
+  | 'model3d' | 'archive' | 'tsv' | 'parquet' | 'mbox' | 'font' | 'ifc' | 'bimnative' | 'psd' | 'unknown';
 
 export interface FormatInfo {
   kind: FormatKind;
@@ -44,7 +45,7 @@ export const FORMATS: FormatInfo[] = [
   { kind: 'image', label: '一般的な画像', group: 'Image', exts: ['png', 'jpg', 'gif', 'webp', 'avif', 'bmp', 'svg', 'ico'], ready: true },
   { kind: 'image', label: 'HEIC / HEIF', group: 'Image', exts: ['heic', 'heif'], ready: true },
   { kind: 'image', label: 'TIFF', group: 'Image', exts: ['tif', 'tiff'], ready: true },
-  { kind: 'image', label: 'Photoshop', group: 'Image', exts: ['psd'], ready: true },
+  { kind: 'psd', label: 'Photoshop（PSD / PSB）', group: 'Image', exts: ['psd', 'psb'], ready: true },
   { kind: 'image', label: 'カメラ RAW（プレビュー）', group: 'Image', exts: ['cr2', 'cr3', 'nef', 'arw', 'dng', 'raf', 'orf', 'rw2'], ready: true },
   { kind: 'image', label: 'TGA / JPEG XL', group: 'Image', exts: ['tga', 'jxl'], ready: true },
   { kind: 'video', label: '動画', group: 'Media', exts: ['mp4', 'mov', 'webm', 'mkv'], ready: true },
@@ -115,6 +116,9 @@ export function detectFormat(name: string, head: Uint8Array): FormatKind {
   if (text.startsWith('glTF') && (head[4] === 2 || head[4] === 1)) return 'model3d'; // GLB
   if (/^ply\r?\n/.test(text)) return 'model3d';
   if (text.startsWith('wOFF') || text.startsWith('wOF2') || text.startsWith('OTTO') || ((ext === 'ttf' || ext === 'otf') && (startsWith(head, [0, 1, 0, 0]) || text.startsWith('true')))) return 'font';
+  // PSD / PSB（8BPS）。image 判定より前に、中身の版番号で確定する
+  if (psdVersion(head) === 1 || psdVersion(head) === 2) return 'psd';
+  if ((ext === 'psd' || ext === 'psb') && head.length < 6) return 'psd';
   if (startsWith(head, [0x25, 0x50, 0x44, 0x46])) return 'pdf'; // %PDF
   // IFC は STEP と同じ ISO-10303-21 形式なので、STEP 判定より前にヘッダーのスキーマ名で見分けます
   if (/^\s*ISO-10303-21/.test(text)) return ext === 'ifc' || isIfcHeader(ascii(head, head.length)) ? 'ifc' : 'step';
