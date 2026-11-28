@@ -19,9 +19,3 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
-
-This license applies to the source code of this repository. Bundled third-party
-components keep their own licenses (see NOTICE and README): occt-import-js /
-OpenCascade (LGPL-2.1 with exception), libheif (LGPL-3.0, served unmodified as
-separate files under /vendor), pdf.js (Apache-2.0), SheetJS (Apache-2.0),
-three.js (MIT), and others. Test fixtures: see tests/fixtures/SOURCES.txt.
