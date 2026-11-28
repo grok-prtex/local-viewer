@@ -11,6 +11,14 @@
 
 TXT / LOG / INI などは文字コードを自動判定します（UTF-8 / UTF-16 / Shift_JIS / EUC-JP）。Markdown は DOMPurify で無害化して表示し、外部の画像は読み込みません。JSON / XML は整形表示、ソースコード（Python / JS / TS / C / C# / Java / Go / Rust / VBA / ST・SCL / G コードなど）は同梱の highlight.js でハイライトします。行番号・折り返し・Ctrl+F 検索に対応しています。HTML は `sandbox` 付きの iframe（スクリプト無効、`default-src 'none'`）の中で表示します。ZIP はフォルダーツリーで中身を見られます。
 
+## 表形式のデータ（CSV / TSV / SQLite / Parquet / Access）
+
+どの形式も同じ表示部品（`src/viewers/DataGrid.tsx`）で開きます。
+- 表示している行だけを描画するので、数万行でも軽く動きます（上限 40 万行。それより多いときは先頭を表示して案内します）。見出し行と行番号の列はスクロールしても固定です。
+- セル選択：クリックで 1 セル、ドラッグ・Shift+クリックで範囲、行番号・列見出しで行・列全体、矢印キー（Shift で範囲、Ctrl で端、PageUp/Down、Home/End）、Ctrl+A で全体。Ctrl（⌘）+C か「コピー」ボタンでタブ区切り（TSV）にコピーします（Excel に貼り付けられます。タブ・改行・引用符を含む値は Excel と同じく引用符で囲みます）。
+- 長い値は表の中では「…」で省略し、選択したセルの全文を表の下に省略なしで表示します。
+- SQLite は整数を BigInt のまま取り出すため、2^53 を超える値（9007199254740993 など）も丸めずに表示・コピーできます。結果が 0 件のときも列名と「0 件です」を表示します。
+
 ## 対応形式
 
 | 分類 | 形式 | 状態 | 使用ライブラリ |
@@ -32,7 +40,7 @@ TXT / LOG / INI などは文字コードを自動判定します（UTF-8 / UTF-1
 | Media | MP4 / MOV / WebM / MKV / MP3 / WAV / M4A / OGG / FLAC | ブラウザが再生できる範囲で対応（blob URL） | — |
 | Archive | ZIP | 対応（一覧、保存、中の対応ファイルをそのまま表示） | JSZip |
 | Archive | 7z / TAR / GZ / TGZ | 対応（ZIP と同じ一覧・保存・表示。.gz は中のファイルを開く。暗号化・壊れたファイルは案内。7z は 512MB、gz は展開後 1GB まで） | libarchive.js（WASM、/vendor/libarchive から配信）/ ブラウザ標準の DecompressionStream / 自前の tar 読み取り |
-| Office | TSV | 対応（列幅を変更可、UTF-8 / UTF-16 / Shift_JIS） | 自前 |
+| Office | TSV | 対応（列幅を変更可、セル選択・コピー、UTF-8 / UTF-16 / Shift_JIS） | 自前 |
 | Office | Parquet | 対応（列の型・行数・ページ送り・列幅） | hyparquet ＋ hyparquet-compressors |
 | Mail | MBOX | 対応（日付・差出人・件名の一覧、件名で EML 表示。ISO-2022-JP / Shift_JIS / UTF-8） | 自前 ＋ postal-mime |
 | CAD | OBJ（+MTL）/ 3MF / glTF / GLB / PLY | 対応（同時に選んだ MTL・テクスチャ・.bin を使う。Draco 圧縮の glTF も可） | Three.js（OBJLoader / MTLLoader / 3MFLoader / GLTFLoader / DRACOLoader / PLYLoader） |

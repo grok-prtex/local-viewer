@@ -175,9 +175,6 @@ h2 { font-size: var(--fs-h4); font-weight: var(--w-semibold); margin: var(--sp-1
 .hljs-type, .hljs-class .hljs-title, .hljs-attr, .hljs-attribute, .hljs-variable { color: var(--hl-a, #0e7490); }
 .hljs-meta, .hljs-tag { color: var(--hl-m, #9333ea); } .hljs-deletion { color: var(--hl-d, #b91c1c); }
 .ztree ul { padding-left: 16px; } .zdir { display: block !important; } .zdir-btn { background: none; border: 0; padding: 4px 0; font: inherit; font-weight: var(--w-semibold); color: var(--ink); cursor: pointer; min-height: 0; }
-.sheetx { overflow: auto; max-height: 74vh; max-width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); color: var(--ink); }
-.sheetx table { border-collapse: collapse; table-layout: fixed; font-size: 11pt; font-family: 'IBM Plex Sans JP', 'Yu Gothic', 'Meiryo', sans-serif; }
-.sheetx td { border: 1px solid var(--line); padding: 0 3px; white-space: nowrap; overflow: hidden; vertical-align: bottom; line-height: 1.3; }
 .img-host.bg-light { background-color: #f4f5f3; background-image: linear-gradient(45deg,#e8e9e6 25%,transparent 25%,transparent 75%,#e8e9e6 75%),linear-gradient(45deg,#e8e9e6 25%,transparent 25%,transparent 75%,#e8e9e6 75%); background-size: 16px 16px; background-position: 0 0,8px 8px; }
 .img-host.bg-dark { background: #1e2124; background-image: none; }
 .img-host.bg-jade { background: #e8f0ec; background-image: none; }
@@ -196,16 +193,8 @@ h2 { font-size: var(--fs-h4); font-weight: var(--w-semibold); margin: var(--sp-1
 .sql-schema { max-width: 100%; overflow-x: auto; }
 .sql-schema table { border-collapse: collapse; color: var(--ink); }
 .sql-schema th { background: var(--surface-2); text-align: left; } .sql-schema td, .sql-schema th { border: 1px solid var(--line); padding: 2px 8px; }
-.sheetx th { background: var(--paper-2); position: sticky; top: 0; font-weight: var(--w-semibold); text-align: left; padding: 4px 6px; border: 1px solid var(--line-2); z-index: 1; color: var(--ink); }
 
-/* データベースの表：長いセルは省略（title で全文）、NULL は薄く、行ホバー */
-.dbgrid table { table-layout: auto; width: max-content; min-width: 100%; font-family: var(--font-mono); font-size: 12.5px; }
-.dbgrid th, .dbgrid td { padding: 4px 8px; white-space: nowrap; }
-.dbgrid .c { display: block; max-width: 28ch; overflow: hidden; text-overflow: ellipsis; }
-.dbgrid tbody tr:nth-child(even) td { background: var(--surface-2); }
-.dbgrid tbody tr:hover td { background: var(--signal-wash); }
-.dbgrid .null { color: var(--ink-3); font-style: italic; }
-@media (max-width: 720px) { .sql-side ul { max-height: 30vh; } .dbgrid .c { max-width: 18ch; } }
+@media (max-width: 720px) { .sql-side ul { max-height: 30vh; } }
 /* シンタックスハイライト：ダーク配色 */
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --hl-c:#8b949e; --hl-k:#c4a7ff; --hl-s:#5fd4a3; --hl-n:#f0b35c; --hl-t:#79b0ff; --hl-a:#5fc8d8; --hl-m:#d39cff; --hl-d:#ff8a80; } }
 :root[data-theme="dark"] { --hl-c:#8b949e; --hl-k:#c4a7ff; --hl-s:#5fd4a3; --hl-n:#f0b35c; --hl-t:#79b0ff; --hl-a:#5fc8d8; --hl-m:#d39cff; --hl-d:#ff8a80; }
@@ -218,16 +207,12 @@ h2 { font-size: var(--fs-h4); font-weight: var(--w-semibold); margin: var(--sp-1
 .seg button:focus-visible { outline: 2px solid var(--signal); outline-offset: -2px; }
 @media (max-width: 560px) { .prefs { width: 100%; justify-content: flex-end; } }
 /* 列幅変更 */
-.sheetx th { position: sticky; }
 .col-rs { position: absolute; top: 0; right: -4px; width: 9px; height: 100%; cursor: col-resize; z-index: 3; touch-action: none; }
 .col-rs::after { content: ''; position: absolute; top: 15%; bottom: 15%; left: 3px; width: 3px; border-radius: 2px; background: transparent; transition: background .12s; }
 .col-rs:hover::after, .col-rs:focus-visible::after { background: var(--line-2); }
 .col-rs.active::after { top: 0; bottom: 0; background: var(--signal); }
 .col-rs:focus-visible { outline: none; }
 body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-select: none; }
-.dbgrid table.sized .c { max-width: none; }
-.dbgrid table.sized th, .dbgrid table.sized td { overflow: hidden; }
-.sheetx thead.letters th { text-align: center; font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--ink-3); font-weight: 500; padding: 2px 4px; overflow: hidden; }
 /* 見出しは 1 つずつ重なり順が決まるため、つまみが隣の見出しにはみ出すと指で掴めません。タッチではセルの内側に収めます */
 @media (pointer: coarse) { .col-rs { width: 18px; right: 0; } .col-rs::after { left: 14px; background: var(--line); } }
 /* Jupyter ノートブック */
@@ -267,13 +252,8 @@ body.col-resizing, body.col-resizing * { cursor: col-resize !important; user-sel
 
 .pq-pager { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; margin: var(--sp-2) 0; }
 .pq-pager .mono { font-size: var(--fs-xs); color: var(--ink-2); padding: 0 var(--sp-2); }
-.sheetx.pq table { font-family: var(--font-sans); font-size: var(--fs-sm); }
-.sheetx.pq th { vertical-align: bottom; white-space: nowrap; overflow: hidden; }
 .pq-name { display: block; overflow: hidden; text-overflow: ellipsis; }
 .pq-type { display: block; font-size: var(--fs-micro); font-weight: 500; color: var(--ink-3); overflow: hidden; text-overflow: ellipsis; }
-.sheetx.pq td { padding: 2px 6px; text-overflow: ellipsis; }
-.sheetx.pq .pq-idx { color: var(--ink-3); text-align: right; font-size: var(--fs-xs); background: var(--paper-2); }
-.sheetx.pq td.pq-null { color: var(--ink-4); font-style: italic; font-size: var(--fs-xs); }
 
 .mbox { border: 1px solid var(--line); border-radius: var(--r-md); padding: var(--sp-3) var(--sp-4); background: var(--surface-2); }
 .mbox-bar { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); flex-wrap: wrap; margin-bottom: var(--sp-2); }
@@ -431,3 +411,37 @@ th:has(> .col-rs) { padding-right: 26px; }
 @media (min-width: 900px) {
   .psd-layers-toggle { pointer-events: none; }
 }
+
+/* ── 表（DataGrid：CSV・TSV・SQLite・Parquet・Access 共通） ── */
+.dgrid-wrap { min-width: 0; }
+.dgrid { --hh: 38px; position: relative; overflow: auto; max-height: min(62vh, 760px); max-width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); color: var(--ink);
+  user-select: none; -webkit-user-select: none; scroll-padding-top: var(--hh); scroll-padding-left: var(--rnw, 56px); }
+.dgrid:focus-visible { outline: none; box-shadow: var(--focus-ring); border-color: var(--focus); }
+.dgrid table { border-collapse: separate; border-spacing: 0; table-layout: fixed; font-family: var(--font-sans); font-size: var(--fs-body); }
+.dgrid.dbgrid table { font-family: var(--font-mono); font-size: 13px; }
+.dgrid.pq { --hh: 56px; }
+.dgrid th, .dgrid td { box-sizing: border-box; padding: 0 var(--sp-3); border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.dgrid thead th { position: sticky; top: 0; z-index: 2; height: var(--hh); background: var(--paper-2); color: var(--ink); font-weight: var(--w-semibold); font-size: var(--fs-sm); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid var(--line-2); cursor: pointer; }
+.dgrid thead th:hover { background: var(--line); }
+.dgrid thead th.hl { background: var(--signal-wash); color: var(--signal-ink); }
+.dgrid tbody td { height: var(--rh, 28px); line-height: calc(var(--rh, 28px) - 1px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: cell; }
+.dgrid tbody tr.odd td { background: var(--surface-2); }
+.dgrid tbody tr td.sel { background: var(--signal-wash); }
+.dgrid tbody tr td.act { box-shadow: inset 0 0 0 2px var(--signal); }
+.dgrid td.nul { color: var(--ink-3); font-style: italic; font-size: var(--fs-xs); }
+.dgrid td.rn, .dgrid th.rn { position: sticky; left: 0; padding: 0 var(--sp-2); text-align: right; font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--ink-3); background: var(--paper-2); cursor: pointer; overflow: hidden; }
+.dgrid td.rn { z-index: 1; border-right: 1px solid var(--line-2); }
+.dgrid th.rn { z-index: 3; text-align: center; }
+.dgrid tbody tr.odd td.rn { background: var(--paper-2); }
+.dgrid tbody tr td.rn.hl { background: var(--signal-wash); color: var(--signal-ink); font-weight: var(--w-semibold); }
+.dgrid tbody td.pad { padding: 0; border: 0; height: auto; background: transparent; }
+.dgrid-empty { position: sticky; left: 0; padding: var(--sp-6) var(--sp-4); color: var(--ink); font-weight: var(--w-semibold); }
+.dgrid-panel { margin-top: var(--sp-3); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
+.dgrid-panel-head { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; font-size: var(--fs-sm); color: var(--ink-2); }
+.dgrid-panel-head .where { flex: 1 1 260px; min-width: 0; font-weight: var(--w-semibold); color: var(--ink); overflow-wrap: anywhere; }
+.dgrid-panel-head .range { font-weight: 400; color: var(--ink-2); }
+.dgrid-panel-head .note { color: var(--signal-ink); font-size: var(--fs-xs); }
+.dgrid-panel-head button { min-height: 32px; padding: 4px 14px; }
+.dgrid-full { margin: var(--sp-2) 0 0; padding: var(--sp-3); max-height: 168px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--r-md); font-family: var(--font-mono); font-size: 13px; line-height: 1.6; color: var(--ink); user-select: text; -webkit-user-select: text; }
+.dgrid-full:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.dgrid-full.nul { color: var(--ink-3); font-style: italic; }

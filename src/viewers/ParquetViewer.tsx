@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { AsyncBuffer, FileMetaData } from 'hyparquet';
 import { ErrorBox } from '../ui';
 import { Progress, type ProgressState } from '../progress';
 import { t } from '../i18n';
-import { useColResize } from './colResize';
+import DataGrid, { type GridSource } from './DataGrid';
 import { cellText, colType, type PqCol } from '../parquet';
 
 const PAGE = 500;
@@ -42,20 +42,10 @@ export default function ParquetViewer({ file }: { file: File }) {
     return () => { alive = false; };
   }, [meta, page]);
 
-  const n = meta?.cols.length ?? 0;
-  // 最初のページが届いたら、見出し・型・中身の長さから各列の幅を決めます（長い値は 320px で切り、ドラッグで広げられます）
-  const [initW, setInitW] = useState<number[] | undefined>();
-  useEffect(() => {
-    if (!rows || !meta || initW) return;
-    const len = (x: string) => { let k = 0; for (const ch of x.slice(0, 80)) k += ch.charCodeAt(0) > 0x2e80 ? 1.9 : 1; return k; };
-    const w = meta.cols.map((c) => {
-      let m = Math.max(len(c.name), len(c.type) * 0.8);
-      for (const r of rows.slice(0, 100)) { const v = r[c.name]; m = Math.max(m, v == null ? 4 : len(cellText(v))); }
-      return Math.max(56, Math.min(320, Math.ceil(m * 7.4 + 20)));
-    });
-    setInitW([Math.max(40, String(meta.rows).length * 8 + 22), ...w]);
-  }, [rows, meta, initW]);
-  const rz = useColResize(n + 1, initW ? 'sized' : 'auto', initW);
+  const source = useMemo<GridSource | null>(() => meta && ({
+    nrows: rows?.length ?? 0, ncols: meta.cols.length,
+    cell: (r, c) => { const v = rows?.[r]?.[meta.cols[c].name]; return v == null ? null : cellText(v); },
+  }), [meta, rows]);
   if (err) return <ErrorBox>{err}</ErrorBox>;
   if (!meta) return <Progress p={prog} />;
   const pages = Math.max(1, Math.ceil(meta.rows / PAGE));
@@ -73,26 +63,10 @@ export default function ParquetViewer({ file }: { file: File }) {
     <div data-testid="parquet-view">
       <p className="meta mono" data-testid="pq-meta">{t('{0} 行 · {1} 列 · 行グループ {2}', meta.rows.toLocaleString(), meta.cols.length, meta.groups)}{meta.createdBy ? ' · ' + meta.createdBy : ''}</p>
       {pages > 1 && pager}
-      <div className="sheetx pq" data-testid="sheet">
-        <table ref={rz.table} style={rz.tableStyle}>
-          {rz.colgroup}
-          <thead>
-            <tr>
-              <th className="pq-idx">#{rz.handle(0)}</th>
-              {meta.cols.map((c, i) => <th key={i} title={c.type}><span className="pq-name">{c.name}</span><span className="pq-type mono">{c.type}</span>{rz.handle(i + 1)}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {rows?.map((r, ri) => (
-              <tr key={ri}>
-                <td className="pq-idx mono" data-ci={0}>{(start + ri + 1).toLocaleString()}</td>
-                {meta.cols.map((c, ci) => { const v = r[c.name]; return v == null ? <td key={ci} data-ci={ci + 1} className="pq-null">null</td> : <td key={ci} data-ci={ci + 1}>{cellText(v)}</td>; })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!rows && <div className="state"><span className="spinner" />{t('読み込み中')}</div>}
-      </div>
+      <DataGrid source={source!} loading={!rows} resetKey={meta} testId="sheet" className="pq"
+        colHead={(c) => <><span className="pq-name">{meta.cols[c].name}</span><span className="pq-type mono">{meta.cols[c].type}</span></>}
+        colName={(c) => meta.cols[c].name} colHint={(c) => meta.cols[c].type.length * 0.8}
+        rowLabel={(r) => (start + r + 1).toLocaleString()} emptyText={t('0 件です')} />
       {pages > 1 && pager}
       <p className="hint">{t('Parquet は値のみの表示です。列名の下に型を表示しています。')}</p>
     </div>

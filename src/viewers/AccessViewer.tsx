@@ -3,12 +3,11 @@ import MDBReader from 'mdb-reader';
 import { ErrorBox } from '../ui';
 import { Progress, readWithProgress, type ProgressState } from '../progress';
 import { t, getLang } from '../i18n';
-import { useColResize } from './colResize';
+import DataGrid, { type GridSource } from './DataGrid';
 
-const PAGE = 100;
 
-function cell(v: unknown): string {
-  if (v == null) return 'NULL';
+function cell(v: unknown): string | null {
+  if (v == null) return null;
   if (v instanceof Date) return isNaN(v.getTime()) ? '' : v.toLocaleString(getLang() === 'ja' ? 'ja-JP' : 'en-US');
   if (typeof ArrayBuffer !== 'undefined' && v instanceof ArrayBuffer) return t('バイナリ（{0} バイト）', v.byteLength);
   if (v instanceof Uint8Array) return t('バイナリ（{0} バイト）', v.length);
@@ -25,7 +24,6 @@ export default function AccessViewer({ file }: { file: File }) {
   const [cur, setCur] = useState('');
   const [cols, setCols] = useState<string[]>([]);
   const [rows, setRows] = useState<Record<string, unknown>[]>([]);
-  const [off, setOff] = useState(0);
   const [sys, setSys] = useState(false);
   const [counts, setCounts] = useState<Record<string, number>>({});
 
@@ -54,7 +52,6 @@ export default function AccessViewer({ file }: { file: File }) {
       setCols(t.getColumnNames());
       setRows(data);
       setCounts((c) => ({ ...c, [cur]: data.length }));
-      setOff(0);
       setErr('');
     } catch {
       setErr(t('テーブル「{0}」を読めませんでした。', cur));
@@ -62,9 +59,7 @@ export default function AccessViewer({ file }: { file: File }) {
     }
   }, [cur, tables]);
 
-  const page = useMemo(() => rows.slice(off, off + PAGE), [rows, off]);
-
-  const rz = useColResize(cols.length, `${cur}|${cols.join('\u0001')}`);
+  const source = useMemo<GridSource>(() => ({ nrows: rows.length, ncols: cols.length, cell: (r, c) => cell(rows[r][cols[c]]) }), [rows, cols]);
   if (err && !tables.length) return <ErrorBox>{err}</ErrorBox>;
   if (!tables.length) return <Progress p={prog} />;
 
@@ -96,27 +91,10 @@ export default function AccessViewer({ file }: { file: File }) {
           </label>
         </aside>
         <div>
-          <div className="sheetx dbgrid" data-testid="access-grid">
-            <table ref={rz.table} style={rz.tableStyle} className={rz.sized ? 'sized' : undefined}>
-              {rz.colgroup}
-              <thead><tr>{cols.map((c, i) => <th key={c} title={c}><span className="c">{c}</span>{rz.handle(i)}</th>)}</tr></thead>
-              <tbody>
-                {page.map((r, i) => (
-                  <tr key={i}>{cols.map((c, ci) => r[c] == null ? <td key={c} data-ci={ci}><span className="null">NULL</span></td> : <td key={c} data-ci={ci} title={cell(r[c])}><span className="c">{cell(r[c])}</span></td>)}</tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {rows.length > PAGE && (
-            <div className="toolbar">
-              <button disabled={off === 0} onClick={() => setOff(Math.max(0, off - PAGE))}>{t('前へ')}</button>
-              <span className="mono">{off + 1}–{Math.min(off + PAGE, rows.length)} / {rows.length}</span>
-              <button disabled={off + PAGE >= rows.length} onClick={() => setOff(off + PAGE)}>{t('次へ')}</button>
-            </div>
-          )}
+          <DataGrid source={source} colHead={(c) => cols[c]} colName={(c) => cols[c]} resetKey={`${cur}|${cols.join('\u0001')}`} testId="access-grid" className="dbgrid" emptyText={t('0 件です')} />
         </div>
       </div>
-      <p className="hint">{t('クエリ・フォーム・レポート・マクロは表示しません。大きな表はページ送りします。')}</p>
+      <p className="hint">{t('クエリ・フォーム・レポート・マクロは表示しません。')}</p>
     </div>
   );
 }

@@ -9,11 +9,11 @@ const JA = /[\u3040-\u30ff\u4e00-\u9fff]/;
 /** ファイルの中身（表・本文・図面）を除いた画面の文字に日本語が残っていないこと */
 async function uiText(page: Page) {
   return page.evaluate(() => {
-    const skip = '.sheetx, .sql-side, .sql-schema, .mail-body, iframe, .text-body, pre, .code, [data-testid="dxf-host"] canvas, .people, .mail-head dd';
+    const skip = '.dgrid, .sql-side, .sql-schema, .mail-body, iframe, .text-body, pre, .code, [data-testid="dxf-host"] canvas, .people, .mail-head dd';
     const clone = document.body.cloneNode(true) as HTMLElement;
     clone.querySelectorAll(skip).forEach((n) => n.remove());
     clone.querySelectorAll('[lang="ja"]').forEach((n) => n.remove());
-    return clone.innerText + ' ' + [...document.querySelectorAll('[title],[aria-label],[placeholder]')].filter((e) => !e.closest('.sheetx, .sql-side, .sql-schema, .people, .mail-head dd, iframe')).map((e) => (e.getAttribute('title') ?? '') + (e.getAttribute('aria-label') ?? '') + (e.getAttribute('placeholder') ?? '')).join(' ');
+    return clone.innerText + ' ' + [...document.querySelectorAll('[title],[aria-label],[placeholder]')].filter((e) => !e.closest('.dgrid, .sql-side, .sql-schema, .people, .mail-head dd, iframe')).map((e) => (e.getAttribute('title') ?? '') + (e.getAttribute('aria-label') ?? '') + (e.getAttribute('placeholder') ?? '')).join(' ');
   });
 }
 
@@ -101,7 +101,7 @@ test.describe('列幅変更', () => {
     await page.goto('/');
     await page.getByTestId('file-input').setInputFiles(path.join(FX, 'sample.csv'));
     const sheet = page.getByTestId('sheet');
-    const th = sheet.locator('thead th').first(), h = sheet.getByTestId('col-rs-0');
+    const th = sheet.locator('thead th').nth(1), h = sheet.getByTestId('col-rs-1');
     const w0 = (await th.boundingBox())!.width, b = (await h.boundingBox())!;
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
     await page.mouse.move(b.x + 120, b.y + b.height / 2, { steps: 5 }); await page.mouse.up();

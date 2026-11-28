@@ -1,0 +1,257 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { t } from '../i18n';
+import { useColResize } from './colResize';
+import { allSel, cellSel, colSel, extendTo, moveSel, rangeOf, rowSel, toTsv, type Sel } from './gridSelect';
+
+/**
+ * 表形式のデータ（CSV・TSV・SQLite・Parquet・Access）を共通で表示する部品。
+ * - 表示する行だけを描く（固定の行の高さ。数万行・数十万行でも軽い）
+ * - 見出し行と行番号の列はスクロールしても固定
+ * - セル選択：クリック／ドラッグ／Shift+クリック／行番号・列見出し／矢印キー／Ctrl+A、Ctrl（⌘）+C で TSV コピー
+ * - 選択中のセルの全文は表の下に省略なしで表示（表の中は長い値を「…」で省略）
+ */
+export interface GridSource {
+  nrows: number;
+  ncols: number;
+  /** セルの文字列。null は NULL（空欄とは区別して薄く表示し、コピーでは空欄） */
+  cell(r: number, c: number): string | null;
+}
+
+const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const ROW_H = COARSE ? 36 : 28;
+/** 描く範囲の前後に足す行数 */
+const OVER = 10;
+/** 固定の行の高さで作るスクロール領域の高さ上限（ブラウザの上限は約 1,700 万 px〜）に収まる最大行数 */
+const MAX_ROWS = 400_000;
+/** 表の中に描く 1 セルの最大文字数（それより長い値は文字数を絞って「…」で終える） */
+const CELL_MAX = 1000;
+/** 全文表示の最大文字数（コピーは常に全文） */
+const FULL_MAX = 100_000;
+
+interface Props {
+  source: GridSource;
+  colHead: (c: number) => ReactNode;
+  /** 見出しの文字列（全文表示の見出し・初期の列幅・読み上げ用） */
+  colName: (c: number) => string;
+  /** 列幅を決めるときに見出しへ足す文字数の目安（Parquet の型名など） */
+  colHint?: (c: number) => number;
+  rowLabel?: (r: number) => string;
+  /** 変わると列幅をやり直す（別のテーブルを開いたときなど） */
+  resetKey: unknown;
+  testId: string;
+  /** 0 行のときに、列名の下へ出す文言 */
+  emptyText?: string;
+  loading?: boolean;
+  className?: string;
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+const strLen = (x: string) => { let k = 0; for (const ch of x.slice(0, 80)) k += ch.charCodeAt(0) > 0x2e80 ? 1.9 : 1; return k; };
+
+export default function DataGrid({ source: src, colHead, colName, colHint, rowLabel, resetKey, testId, emptyText, loading, className }: Props) {
+  const nc = src.ncols;
+  const nr = Math.min(src.nrows, MAX_ROWS);
+  const lab = rowLabel ?? ((r: number) => (r + 1).toLocaleString());
+
+  // 見出し・先頭 100 行の長さから初期の列幅を決める（長い値は 320px で切り、ドラッグで広げられる）
+  const init = useMemo(() => {
+    const w = Array.from({ length: nc }, (_, c) => {
+      let m = Math.max(strLen(colName(c)), colHint?.(c) ?? 0);
+      for (let r = 0; r < Math.min(nr, 100); r++) { const v = src.cell(r, c); m = Math.max(m, v == null ? 4 : strLen(v)); }
+      return clamp(Math.ceil(m * 8.4 + 28), 64, 320);
+    });
+    return [clamp(String(nr).length * 9 + 28, 48, 100), ...w];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [src, nc, resetKey]);
+  const rz = useColResize(nc + 1, resetKey, init);
+
+  const box = useRef<HTMLDivElement>(null);
+  const [top, setTop] = useState(0);
+  const [vh, setVh] = useState(600);
+  const [sel, setSel] = useState<Sel | null>(null);
+  const [note, setNote] = useState('');
+  const want = useRef<{ r: number; c: number; jumped: boolean } | null>(null);
+  const downType = useRef('');
+
+  // 新しいデータ（別のテーブル・ページ・結果）になったら、選択とスクロール位置を戻す
+  useEffect(() => { setSel(null); setNote(''); if (box.current) { box.current.scrollTop = 0; box.current.scrollLeft = 0; } setTop(0); }, [src]);
+  useLayoutEffect(() => {
+    const el = box.current; if (!el) return;
+    const ro = new ResizeObserver(() => setVh(el.clientHeight));
+    ro.observe(el); setVh(el.clientHeight);
+    return () => ro.disconnect();
+  }, []);
+  // キーでセルへ移動したとき、描かれていなければ先に近くまでスクロールし、見えるところへ寄せる（固定された見出し・行番号に隠れないよう scroll-padding を使う）
+  useLayoutEffect(() => {
+    const w = want.current, el = box.current; if (!w || !el) return;
+    const td = el.querySelector<HTMLElement>(`td[data-r="${w.r}"][data-ci="${w.c + 1}"]`);
+    if (td) { td.scrollIntoView({ block: 'nearest', inline: 'nearest' }); want.current = null; }
+    else if (!w.jumped) { w.jumped = true; el.scrollTop = Math.max(0, w.r * ROW_H - el.clientHeight / 2); }
+  });
+  useEffect(() => { if (!note) return; const id = setTimeout(() => setNote(''), 2500); return () => clearTimeout(id); }, [note]);
+
+  const first = Math.max(0, Math.floor(top / ROW_H) - OVER);
+  const last = Math.min(nr, Math.ceil((top + vh) / ROW_H) + OVER);
+  const rg = sel ? rangeOf(sel, nr, nc) : null;
+  const active = sel && nr && nc ? { r: clamp(sel.ar, 0, nr - 1), c: clamp(sel.ac, 0, nc - 1) } : null;
+
+  const cellAt = useCallback((r: number, c: number) => src.cell(r, c), [src]);
+  const copy = useCallback(async () => {
+    if (!sel || !nr || !nc) return;
+    const g = rangeOf(sel, nr, nc);
+    const text = toTsv(g, cellAt);
+    try { await navigator.clipboard.writeText(text); }
+    catch {
+      const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+      document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } finally { ta.remove(); box.current?.focus({ preventScroll: true }); }
+    }
+    setNote(t('コピーしました（{0} 行 × {1} 列）', (g.r1 - g.r0 + 1).toLocaleString(), (g.c1 - g.c0 + 1).toLocaleString()));
+  }, [sel, nr, nc, cellAt]);
+
+  const headH = () => box.current?.querySelector('thead')?.getBoundingClientRect().height ?? 32;
+  const pageRows = () => Math.max(1, Math.floor(((box.current?.clientHeight ?? 400) - headH()) / ROW_H) - 1);
+
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.target !== e.currentTarget || !nr || !nc) return; // 列幅のつまみなど内側の操作は邪魔しない
+    const mod = e.ctrlKey || e.metaKey;
+    if (mod && (e.key === 'a' || e.key === 'A')) { e.preventDefault(); setSel(allSel(nr, nc)); return; }
+    if (mod && (e.key === 'c' || e.key === 'C')) { if (sel) { e.preventDefault(); void copy(); } return; }
+    if (e.key === 'Escape') { setSel(null); return; }
+    if (!sel) {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) { e.preventDefault(); setSel(cellSel(0, 0)); want.current = { r: 0, c: 0, jumped: false }; }
+      return;
+    }
+    const n = moveSel(sel, e.key, { shift: e.shiftKey, ctrl: mod, page: pageRows() }, nr, nc);
+    if (!n) return;
+    e.preventDefault();
+    setSel(n); want.current = { r: n.fr, c: n.fc, jumped: false };
+  };
+
+  /** 画面上の位置からセルを探す（ドラッグ中、表の外へ出たら端のセルに寄せる） */
+  const cellFromPoint = (x: number, y: number) => {
+    const el = box.current; if (!el) return null;
+    const b = el.getBoundingClientRect();
+    const th = el.querySelector('thead th')?.getBoundingClientRect();
+    const px = clamp(x, b.left + (th?.width ?? 48) + 2, b.right - 20), py = clamp(y, b.top + headH() + 2, b.bottom - 20);
+    const td = document.elementFromPoint(px, py)?.closest<HTMLElement>('td[data-r]');
+    return td ? { r: Number(td.dataset.r), c: Number(td.dataset.ci) - 1 } : null;
+  };
+
+  const startDrag = (e: React.PointerEvent, kind: 'cell' | 'row') => {
+    const pt = { x: e.clientX, y: e.clientY };
+    let lastKey = '';
+    const apply = () => {
+      const p = cellFromPoint(pt.x, pt.y); if (!p) return;
+      const k = kind === 'row' ? String(p.r) : p.r + ',' + p.c;
+      if (k === lastKey) return; lastKey = k;
+      setSel((s) => (s ? extendTo(s, p.r, kind === 'row' ? 0 : p.c) : s));
+    };
+    const move = (ev: PointerEvent) => { pt.x = ev.clientX; pt.y = ev.clientY; apply(); };
+    // 表の端でポインターを止めたままでもスクロールし続ける
+    const tick = setInterval(() => {
+      const el = box.current; if (!el) return;
+      const b = el.getBoundingClientRect();
+      const dy = pt.y < b.top + headH() ? pt.y - (b.top + headH()) : pt.y > b.bottom ? pt.y - b.bottom : 0;
+      const dx = pt.x < b.left + 48 ? pt.x - (b.left + 48) : pt.x > b.right ? pt.x - b.right : 0;
+      if (dy || dx) { el.scrollTop += clamp(dy, -40, 40); el.scrollLeft += clamp(dx, -40, 40); lastKey = ''; apply(); }
+    }, 40);
+    const up = () => { clearInterval(tick); window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); };
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
+  };
+
+  const pick = (td: HTMLElement, shift: boolean, drag?: React.PointerEvent) => {
+    const r = Number(td.dataset.r), ci = Number(td.dataset.ci);
+    const rowHead = ci === 0;
+    box.current?.focus({ preventScroll: true });
+    setSel((s) => {
+      if (!shift || !s) return rowHead ? rowSel(r) : cellSel(r, ci - 1);
+      if (rowHead) return extendTo(s.mode === 'row' ? s : rowSel(s.ar), r, 0);
+      return extendTo(s.mode === 'cell' ? s : { ...s, mode: 'cell' }, r, ci - 1);
+    });
+    if (drag) startDrag(drag, rowHead ? 'row' : 'cell');
+  };
+  const onBodyPointerDown = (e: React.PointerEvent<HTMLTableSectionElement>) => {
+    downType.current = e.pointerType;
+    if (e.pointerType === 'touch' || e.button !== 0) return; // タッチはスクロールと区別するため click で選ぶ
+    const td = (e.target as HTMLElement).closest<HTMLElement>('td[data-r]'); if (!td) return;
+    pick(td, e.shiftKey, e);
+  };
+  const onBodyClick = (e: React.MouseEvent<HTMLTableSectionElement>) => {
+    if (downType.current !== 'touch') return;
+    const td = (e.target as HTMLElement).closest<HTMLElement>('td[data-r]'); if (td) pick(td, false);
+  };
+  const onHeadClick = (e: React.MouseEvent<HTMLTableSectionElement>) => {
+    const th = (e.target as HTMLElement).closest<HTMLElement>('th[data-c]'); if (!th || !nr) return;
+    box.current?.focus({ preventScroll: true });
+    if (th.dataset.c === 'all') { setSel(allSel(nr, nc)); return; }
+    const c = Number(th.dataset.c);
+    setSel((s) => (e.shiftKey && s ? extendTo(s.mode === 'col' ? s : colSel(s.ac), 0, c) : colSel(c)));
+  };
+
+  const ariaLabel = t('表（セルを選んで Ctrl+C でコピー）');
+  const cols = Array.from({ length: nc }, (_, c) => c);
+  const inCol = (c: number) => !!rg && c >= rg.c0 && c <= rg.c1;
+  const inRow = (r: number) => !!rg && r >= rg.r0 && r <= rg.r1;
+  const rows: ReactNode[] = [];
+  for (let r = first; r < last; r++) {
+    const rowIn = inRow(r);
+    rows.push(
+      <tr key={r} aria-rowindex={r + 2} className={r % 2 ? 'odd' : undefined}>
+        <td className={'rn' + (rowIn && (sel!.mode === 'row' || sel!.mode === 'all') ? ' hl' : '')} data-r={r} data-ci={0} role="rowheader">{lab(r)}</td>
+        {cols.map((c) => {
+          const v = src.cell(r, c);
+          const inSel = rowIn && inCol(c);
+          const isAct = !!active && active.r === r && active.c === c;
+          const cls = (v == null ? 'nul' : '') + (inSel ? ' sel' : '') + (isAct ? ' act' : '');
+          const s = v == null ? 'NULL' : v.length > CELL_MAX ? v.slice(0, CELL_MAX) + '…' : v;
+          return <td key={c} data-r={r} data-ci={c + 1} className={cls || undefined} aria-selected={inSel || undefined} title={v != null && v.length > 24 ? v.slice(0, 400) : undefined}>{s}</td>;
+        })}
+      </tr>,
+    );
+  }
+
+  const aText = active ? src.cell(active.r, active.c) : null;
+  const multi = !!rg && (rg.r1 > rg.r0 || rg.c1 > rg.c0);
+  const style = { '--rh': ROW_H + 'px', '--rnw': (rz.widths?.[0] ?? 56) + 'px' } as CSSProperties;
+  return (
+    <div className="dgrid-wrap" data-testid={testId}>
+      <div className={'dgrid ' + (className ?? '')} ref={box} style={style} tabIndex={0} role="group" aria-label={ariaLabel}
+        onKeyDown={onKeyDown}
+        onScroll={(e) => setTop(Math.floor(e.currentTarget.scrollTop / ROW_H) * ROW_H)}>
+        <table ref={rz.table} style={rz.tableStyle} className="sized" role="grid" aria-rowcount={nr + 1} aria-colcount={nc + 1} aria-multiselectable="true">
+          {rz.colgroup}
+          <thead onClick={onHeadClick}>
+            <tr aria-rowindex={1}>
+              <th className="rn corner" data-c="all" role="columnheader" title={t('すべて選択')} aria-label={t('すべて選択')}>#{rz.handle(0)}</th>
+              {cols.map((c) => <th key={c} data-c={c} role="columnheader" title={colName(c)} className={sel && (sel.mode === 'col' || sel.mode === 'all') && inCol(c) ? 'hl' : undefined}>{colHead(c)}{rz.handle(c + 1)}</th>)}
+            </tr>
+          </thead>
+          <tbody onPointerDown={onBodyPointerDown} onClick={onBodyClick}>
+            {first > 0 && <tr aria-hidden="true" style={{ height: first * ROW_H }}><td className="pad" colSpan={nc + 1} /></tr>}
+            {rows}
+            {last < nr && <tr aria-hidden="true" style={{ height: (nr - last) * ROW_H }}><td className="pad" colSpan={nc + 1} /></tr>}
+          </tbody>
+        </table>
+        {loading && <div className="state"><span className="spinner" />{t('読み込み中')}</div>}
+        {!loading && nr === 0 && nc > 0 && <div className="dgrid-empty" data-testid="grid-empty">{emptyText ?? t('0 件です')}</div>}
+      </div>
+      {src.nrows > nr && <p className="hint">{t('全 {0} 行のうち先頭 {1} 行を表示しています。', src.nrows.toLocaleString(), nr.toLocaleString())}</p>}
+      <div className="dgrid-panel" data-testid="grid-panel">
+        <div className="dgrid-panel-head">
+          <span className="where" aria-live="polite" data-testid="grid-where">
+            {active ? t('{0} 行目・{1}', lab(active.r), colName(active.c)) : t('セルを選ぶと、ここに全文を表示します（Ctrl+C でコピー）')}
+            {multi && rg ? <span className="range">{' · '}{t('選択中：{0} 行 × {1} 列', (rg.r1 - rg.r0 + 1).toLocaleString(), (rg.c1 - rg.c0 + 1).toLocaleString())}</span> : null}
+            {aText != null && aText.length > 60 ? <span className="range">{' · '}{t('{0} 文字', aText.length.toLocaleString())}</span> : null}
+          </span>
+          <span className="note" role="status" data-testid="grid-note">{note}</span>
+          <button type="button" onClick={() => void copy()} disabled={!sel} data-testid="grid-copy">{t('コピー')}</button>
+        </div>
+        {active && (
+          <pre className={'dgrid-full' + (aText == null ? ' nul' : '')} data-testid="grid-full" tabIndex={0} aria-label={t('選択中のセルの全文')}>
+            {aText == null ? 'NULL' : aText === '' ? t('（空）') : aText.length > FULL_MAX ? aText.slice(0, FULL_MAX) + '\n' + t('…（以降は省略しています。コピーすると全文です）') : aText}
+          </pre>
+        )}
+      </div>
+    </div>
+  );
+}

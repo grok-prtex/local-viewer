@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorBox } from '../ui';
 import { Progress, readWithProgress, type ProgressState } from '../progress';
 import { t } from '../i18n';
-import { useColResize } from './colResize';
+import DataGrid, { type GridSource } from './DataGrid';
 
 interface TInfo { name: string; type: string; }
-const PAGE = 100;
+const PAGE = 500;
 
 function call(w: Worker, data: object, transfer?: Transferable[]): Promise<any> {
   return new Promise((resolve, reject) => {
@@ -18,7 +18,7 @@ function call(w: Worker, data: object, transfer?: Transferable[]): Promise<any> 
 export default function SqlViewer({ file }: { file: File }) {
   const [meta, setMeta] = useState<{ tables: TInfo[]; schemas: Record<string, any[][]>; counts: Record<string, number | null> } | null>(null);
   const [cur, setCur] = useState('');
-  const [rows, setRows] = useState<{ cols: string[]; values: any[][] } | null>(null);
+  const [rows, setRows] = useState<{ cols: string[]; values: any[][]; truncated?: boolean } | null>(null);
   const [off, setOff] = useState(0);
   const [sql, setSql] = useState('');
   const [err, setErr] = useState('');
@@ -66,14 +66,17 @@ export default function SqlViewer({ file }: { file: File }) {
       const r = await call(w, { buffer: buf, sql: sql.trim() }, [buf]);
       w.terminate();
       const block = r.result[0];
-      setRows(block ? { cols: block.columns, values: block.values } : { cols: [], values: [] });
+      setRows(block ? { cols: block.columns, values: block.values, truncated: !!r.truncated } : { cols: [], values: [] });
       setCur(''); setOff(0);
     } catch (e: any) {
       setErr(e?.message === 'readonly' ? t('書き込みや変更を伴う SQL は実行できません。') : t('SQL を実行できませんでした：{0}', e.message));
     }
   };
 
-  const rz = useColResize(rows?.cols.length ?? 0, `${cur}|${rows?.cols.join('\u0001')}`);
+  const source = useMemo<GridSource | null>(() => rows && ({
+    nrows: rows.values.length, ncols: rows.cols.length,
+    cell: (r, c) => { const v = rows.values[r][c]; return v == null ? null : v instanceof Uint8Array ? t('BLOB（{0} バイト）', v.length) : String(v); },
+  }), [rows]);
   if (err && !meta) return <ErrorBox>{err}</ErrorBox>;
   if (!meta) return <Progress p={prog} onCancel={() => job.current.cancel?.()} />;
   const total = cur ? meta.counts[cur] : null;
@@ -102,19 +105,11 @@ export default function SqlViewer({ file }: { file: File }) {
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) runSql(); }} />
             <button onClick={runSql} data-testid="sql-run">{t('実行')}</button>
           </div>
-          {rows && (
-            <div className="sheetx dbgrid" data-testid="sql-grid">
-              <table ref={rz.table} style={rz.tableStyle} className={rz.sized ? 'sized' : undefined}>
-                {rz.colgroup}
-                <thead><tr>{rows.cols.map((c, i) => <th key={c} title={c}><span className="c">{c}</span>{rz.handle(i)}</th>)}</tr></thead>
-                <tbody>
-                  {rows.values.map((r, i) => (
-                    <tr key={i}>{r.map((v, j) => { const txt = v instanceof Uint8Array ? t('BLOB（{0} バイト）', v.length) : String(v); return v == null ? <td key={j} data-ci={j}><span className="null">NULL</span></td> : <td key={j} data-ci={j} title={txt}><span className="c">{txt}</span></td>; })}</tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          {source && rows && (
+            <DataGrid source={source} colHead={(c) => rows.cols[c]} colName={(c) => rows.cols[c]} resetKey={`${cur}|${rows.cols.join('\u0001')}`} testId="sql-grid"
+              emptyText={rows.cols.length ? t('0 件です') : t('実行結果の表はありません')} className="dbgrid" />
           )}
+          {rows?.truncated && <p className="hint">{t('結果が多いため、先頭 {0} 行だけを表示しています。', rows.values.length.toLocaleString())}</p>}
           {cur && total != null && total > PAGE && (
             <div className="toolbar">
               <button disabled={off === 0} onClick={() => setOff(Math.max(0, off - PAGE))}>{t('前へ')}</button>
