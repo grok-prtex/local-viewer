@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
+import { applyPred, applyValues, filterBtn, openFilter, sortCol, valItem } from './helpers/grid';
 
 /** 表形式の表示（CSV・TSV・SQLite・Parquet）：セル選択・コピー・全文表示・2^53 超の整数・0 件・数万行 */
 const FX = path.resolve('tests/fixtures');
@@ -220,34 +221,33 @@ test.describe('並べ替え・絞り込み・検索', () => {
     const g = page.getByTestId('sheet');
     await expect(cell(g, 1, 1)).toHaveText('ボルト');
     // 数量：文字順なら 1,10,100,2,25 だが、数値順で 1,2,10,25,100。空欄は最後
-    await page.getByTestId('sort-2').click();
+    await sortCol(page, 2, 'asc');
     expect(await col(g, 2, 1, 6)).toEqual(['1', '2', '10', '25', '100', '']);
-    await expect(page.getByTestId('sort-2')).toHaveAttribute('data-sort', 'asc');
-    await page.getByTestId('sort-2').click();
+    await expect(filterBtn(page, 2)).toHaveAttribute('data-sort', 'asc');
+    await sortCol(page, 2, 'desc');
     expect(await col(g, 2, 1, 6)).toEqual(['100', '25', '10', '2', '1', '']); // 降順でも空欄は最後
     // 見出しの行（1 行目の項目名）は並べ替えに混ざらず、先頭に固定されたまま
     await expect(cell(g, 0, 1)).toHaveText('品名');
     await page.screenshot({ path: `${SHOTS}/grid-sort-csv.png` });
-    await page.getByTestId('sort-2').click(); // 3 回目で元の順
+    await sortCol(page, 2, 'none'); // 並べ替えを解除して元の順
     expect(await col(g, 2, 1, 6)).toEqual(['10', '2', '100', '1', '', '25']);
-    await expect(page.getByTestId('sort-2')).toHaveAttribute('data-sort', 'none');
+    await expect(filterBtn(page, 2)).toHaveAttribute('data-sort', 'none');
     // 2^53 を超える整数：…992 と …993 を区別して並べる
-    await page.getByTestId('sort-3').click();
+    await sortCol(page, 3, 'asc');
     expect(await col(g, 3, 1, 6)).toEqual(['-9007199254740993', '9007199254740991', '9007199254740992', '9007199254740993', '9007199254740994', '9007199254740995']);
-    await page.getByTestId('sort-3').click();
+    await sortCol(page, 3, 'desc');
     expect((await col(g, 3, 1, 2))).toEqual(['9007199254740995', '9007199254740994']);
-    // 列ごとの絞り込み
-    await page.getByTestId('grid-filter-toggle').click();
-    await page.getByTestId('filter-2').fill('>=10');
-    await expect(page.getByTestId('grid-rowinfo')).toContainText('3 行 / 全 6 行');
+    // 列ごとの絞り込み（数値フィルター）
+    await applyPred(page, 2, 'gte', '10');
+    await expect(page.getByTestId('grid-rowinfo')).toContainText('6 件中 3 件を表示');
     expect(await col(g, 2, 1, 3)).toEqual(['100', '10', '25']); // 「大きい数」の降順のまま
-    await page.getByTestId('filter-3').fill('>9007199254740993');
-    await expect(page.getByTestId('grid-rowinfo')).toContainText('1 行 / 全 6 行');
+    await applyPred(page, 3, 'gt', '9007199254740993');
+    await expect(page.getByTestId('grid-rowinfo')).toContainText('6 件中 1 件を表示');
     await expect(cell(g, 1, 3)).toHaveText('9007199254740994');
     await page.screenshot({ path: `${SHOTS}/grid-filter-csv.png` });
     await page.getByTestId('grid-reset').click();
     await expect(cell(g, 1, 1)).toHaveText('ボルト');
-    await expect(page.getByTestId('sort-3')).toHaveAttribute('data-sort', 'none');
+    await expect(filterBtn(page, 3)).toHaveAttribute('data-sort', 'none');
     // 検索：「ボルト」に一致するセルを強調し、前後へ移動（Bolt は大文字小文字を区別せず一致しない＝別語）
     await page.getByTestId('grid-q').fill('ボルト');
     await expect(page.getByTestId('grid-hits')).toHaveText('1 / 2 件');
@@ -277,10 +277,10 @@ test.describe('並べ替え・絞り込み・検索', () => {
     const info = page.getByTestId('sql-pager');
     await expect(info).toContainText('1–500 / 1200');
     // 数量の降順：1 ページ目の先頭は全体の最大（999）。見えているページだけの並べ替えなら 999 にはならない
-    await page.getByTestId('sort-2').click(); // 昇順：全体の最小（0）は 1000 行目にある
+    await sortCol(page, 2, 'asc'); // 昇順：全体の最小（0）は 1000 行目にある
     await expect(cell(g, 0, 2)).toHaveText('0');
     await expect(cell(g, 0, 0)).toHaveText('1000');
-    await page.getByTestId('sort-2').click(); // 降順
+    await sortCol(page, 2, 'desc'); // 降順
     await expect(cell(g, 0, 2)).toHaveText('999');
     await expect(cell(g, 0, 0)).toHaveText('27');
     await expect(cell(g, 1, 0)).toHaveText('1027'); // 同じ値は rowid 順
@@ -293,26 +293,26 @@ test.describe('並べ替え・絞り込み・検索', () => {
     await page.getByRole('button', { name: '前へ' }).click();
     await expect.poll(async () => (await col(g, 2, 0, 5)).join()).toBe(first.join());
     // 大きい整数：昇順の先頭は最小、降順の先頭は最大（丸めず比較）
-    await page.getByTestId('sort-3').click();
+    await sortCol(page, 3, 'asc');
     await expect(cell(g, 0, 3)).toHaveText('9007199254740900');
-    await page.getByTestId('sort-3').click();
+    await sortCol(page, 3, 'desc');
     await expect(cell(g, 0, 3)).toHaveText('9007199254741199');
-    await page.getByTestId('sort-3').click();
+    await sortCol(page, 3, 'none');
     await expect(cell(g, 0, 0)).toHaveText('1'); // 解除で元の順
     // 絞り込み：全体から探し、件数は全体の数で出る。「%」は記号として探す
-    await page.getByTestId('grid-filter-toggle').click();
-    await page.getByTestId('filter-1').fill('%');
-    await expect(page.getByTestId('grid-rowinfo')).toContainText('12 行 / 全 1,200 行');
+    await applyPred(page, 1, 'contains', '%');
+    await expect(page.getByTestId('grid-rowinfo')).toContainText('1,200 件中 12 件を表示');
     await expect(cell(g, 0, 1)).toHaveText('M6%ボルト100');
-    await page.getByTestId('filter-1').fill('');
-    await page.getByTestId('filter-3').fill('>=9007199254741190');
-    await expect(page.getByTestId('grid-rowinfo')).toContainText('行 / 全 1,200 行');
-    await page.getByTestId('filter-2').fill('>990');
+    await openFilter(page, 1);
+    await page.getByTestId('af-clear').click();
+    await applyPred(page, 3, 'gte', '9007199254741190');
+    await expect(page.getByTestId('grid-rowinfo')).toContainText('1,200 件中');
+    await applyPred(page, 2, 'gt', '990');
     await page.screenshot({ path: `${SHOTS}/grid-filter-sqlite.png` });
     await page.getByTestId('grid-reset').click();
     // 全体検索（別のページにしかない語でも見つかる）
     await page.getByTestId('grid-q').fill('部品-1190');
-    await expect(page.getByTestId('grid-rowinfo')).toContainText('1 行 / 全 1,200 行');
+    await expect(page.getByTestId('grid-rowinfo')).toContainText('1,200 件中 1 件を表示');
     await expect(cell(g, 0, 1)).toHaveText('部品-1190');
     await expect(page.getByTestId('grid-hits')).toContainText('このページに');
     await page.screenshot({ path: `${SHOTS}/grid-search-sqlite.png` });
@@ -325,8 +325,38 @@ test.describe('並べ替え・絞り込み・検索', () => {
     await open(page, 'newfmt/alltypes_plain.parquet');
     const g = page.getByTestId('sheet');
     await expect(page.getByTestId('grid-rowinfo')).toContainText('このページ（8 行）の中だけ');
-    await page.getByTestId('sort-0').click();
+    await sortCol(page, 0, 'asc');
     expect(await col(g, 0, 0, 8)).toEqual(['0', '1', '2', '3', '4', '5', '6', '7']);
     await page.screenshot({ path: `${SHOTS}/grid-parquet-scope.png` });
+  });
+
+  test('CSV：値一覧のチェックと Esc、数値フィルターの画面', async ({ page, baseURL }) => {
+    const p = watch(page, baseURL!);
+    await open(page, 'table/sortable.csv');
+    const g = page.getByTestId('sheet');
+    await openFilter(page, 1);
+    await expect(page.getByTestId('af-menu')).toContainText('(すべて選択)');
+    await expect(valItem(page, 'ボルト')).toBeChecked();
+    await valItem(page, 'ナット').uncheck();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('af-menu')).toHaveCount(0);
+    await expect(cell(g, 2, 1)).toHaveText('ナット'); // キャンセルしたので残る
+    await openFilter(page, 2);
+    await expect(page.getByTestId('af-menu')).toContainText('(空白セル)');
+    await page.keyboard.press('Escape');
+    await applyValues(page, 1, { only: ['ボルト', 'ワッシャ'] });
+    await expect(page.getByTestId('grid-rowinfo')).toContainText('6 件中 2 件を表示');
+    expect(await col(g, 1, 1, 2)).toEqual(['ボルト', 'ワッシャ']);
+    await expect(filterBtn(page, 1)).toHaveAttribute('data-filtered', '1');
+    await page.getByTestId('grid-reset').click();
+    await applyPred(page, 2, 'between', '10', '25');
+    await expect(page.getByTestId('grid-rowinfo')).toContainText('6 件中 2 件を表示');
+    expect(await col(g, 2, 1, 2)).toEqual(['10', '25']);
+    await openFilter(page, 2);
+    await expect(page.getByTestId('af-custom')).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.getByTestId('af-op')).toHaveValue('between');
+    await page.screenshot({ path: `${SHOTS}/grid-autofilter-csv.png` });
+    await page.keyboard.press('Escape');
+    expect(p).toEqual([]);
   });
 });

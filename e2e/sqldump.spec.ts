@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
+import { sortCol } from './helpers/grid';
 import { mkdirSync, writeFileSync, createWriteStream } from 'node:fs';
 import path from 'node:path';
 
@@ -64,9 +65,9 @@ test('MySQL のダンプ：エスケープ・型・ビューを読み、読め�
   await expect(cell(g, 2, 1)).toContainText('\\パス'); // \\ は 1 文字の \
   await expect(cell(g, 3, 1)).toHaveText('NULL');
   // 価格は数値として並ぶ（文字なら 1200 が 3 より前）
-  await page.getByTestId('sort-2').click(); // price 昇順
+  await sortCol(page, 2, 'asc'); // price 昇順
   await expect(cell(g, 0, 2)).toHaveText('0');
-  await page.getByTestId('sort-2').click();
+  await sortCol(page, 2, 'desc');
   await expect(cell(g, 0, 2)).toHaveText('1200');
   await expect(table(page, 'cheap')).toBeVisible(); // /*!50001 … */ の中のビュー
   await page.screenshot({ path: `${SHOTS}/sql-tables-mysql.png` });
@@ -85,7 +86,7 @@ test('PostgreSQL のダンプ：COPY を取り込み、public. や ::型 を含�
   await expect(cell(g, 1, 2)).toHaveText('NULL');
   await expect(cell(g, 0, 2)).toHaveText('{trailers,"behind the scenes"}');
   // 1, 2, 10（文字の順なら 1, 10, 2）
-  await page.getByTestId('sort-0').click(); await page.getByTestId('sort-0').click();
+  await sortCol(page, 0, 'desc');
   await expect(cell(g, 0, 0)).toHaveText('10');
   await page.screenshot({ path: `${SHOTS}/sql-tables-postgres.png` });
   expect(p).toEqual([]);
@@ -118,7 +119,7 @@ test('巨大なダンプ（約 62 MB・60 万行）でも画面は固まらず�
   await expect(page.getByTestId('sql-pager')).toContainText('1–500 / 600000');
   const g = page.getByTestId('sql-grid');
   // 全体を SQL 側で並べ替え：大きい数の降順
-  await page.getByTestId('sort-2').click(); await page.getByTestId('sort-2').click();
+  await sortCol(page, 2, 'desc');
   await expect(cell(g, 0, 2)).toHaveText('9007199254741999');
   await page.screenshot({ path: `${SHOTS}/sql-huge-tables.png` });
   expect(p).toEqual([]);

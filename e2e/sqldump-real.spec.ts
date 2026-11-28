@@ -1,4 +1,5 @@
 import { test, expect, type Page, type Locator } from '@playwright/test';
+import { sortCol } from './helpers/grid';
 import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 
@@ -21,7 +22,7 @@ test('Chinook（SQLite のダンプ）：11 表・15,607 行', async ({ page }) 
   await page.getByTestId('dump-tab-tables').click();
   await table(page, 'Track').click();
   await expect(page.getByTestId('sql-pager')).toContainText('1–500 / 3503');
-  await page.getByTestId('sort-5').click(); await page.getByTestId('sort-5').click(); // Milliseconds の降順
+  await sortCol(page, 5, 'desc'); // Milliseconds の降順
   await page.screenshot({ path: `${SHOTS}/sql-real-chinook.png` });
 });
 
@@ -35,7 +36,7 @@ test('Sakila（MySQL のダンプ）：16 表の全行・読めない部分の�
   await page.getByTestId('dump-tab-tables').click();
   await table(page, 'payment').click();
   await expect(page.getByTestId('sql-pager')).toContainText('1–500 / 16049');
-  await page.getByTestId('sort-4').click(); await page.getByTestId('sort-4').click(); // amount の降順（数値順）
+  await sortCol(page, 4, 'desc'); // amount の降順（数値順）
   await expect(cell(page.getByTestId('sql-grid'), 0, 4)).toHaveText('11.99');
   await page.screenshot({ path: `${SHOTS}/sql-real-sakila-tables.png` });
 });
@@ -50,6 +51,6 @@ test('Pagila（PostgreSQL のダンプ・COPY）：122,209 行', async ({ page }
   await table(page, 'film').click();
   await expect(page.getByTestId('sql-pager')).toContainText('1–500 / 1000');
   await page.getByTestId('grid-q').fill('ACADEMY');
-  await expect(page.getByTestId('grid-rowinfo')).toContainText('行 / 全 1,000 行');
+  await expect(page.getByTestId('grid-rowinfo')).toContainText('1,000 件中');
   await page.screenshot({ path: `${SHOTS}/sql-real-pagila-tables.png` });
 });

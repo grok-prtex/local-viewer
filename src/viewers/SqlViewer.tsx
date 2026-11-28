@@ -3,8 +3,8 @@ import { ErrorBox } from '../ui';
 import { Progress, readWithProgress, type ProgressState } from '../progress';
 import { t } from '../i18n';
 import DataGrid, { type GridSource } from './DataGrid';
-import { emptyView, isPlainView, type ViewState } from './gridView';
-import { countQuery, tableQuery } from './sqlQuery';
+import { emptyView, isNumericColumn, isPlainView, mergeValueCounts, type ValueList, type ViewState } from './gridView';
+import { countQuery, distinctQuery, tableQuery } from './sqlQuery';
 
 interface TInfo { name: string; type: string; }
 const PAGE = 500;
@@ -87,6 +87,22 @@ export default function SqlViewer({ file, dump, onReport }: { file: File; dump?:
 
   const pickTable = (name: string) => { setCur(name); setOff(0); setSql(''); setErr(''); setRows(null); setMatched(null); setView(emptyView((meta?.schemas[name] || []).length)); };
   const onView = useCallback((v: ViewState) => { setView(v); setOff(0); }, []);
+  const valueList = useCallback(async (col: number, search: string, limit: number): Promise<ValueList> => {
+    const rpc = job.current.rpc;
+    if (!rpc || !cur) return { items: [], capped: false, numeric: false };
+    const sql = distinctQuery(cur, cols, view, col, limit + 1, search);
+    const block = (await rpc({ op: 'query', sql })).result[0];
+    const raw = (block?.values ?? []) as unknown[][];
+    const capped = raw.length > limit;
+    const items = mergeValueCounts(raw.slice(0, limit).map((row) => {
+      const v = row[0];
+      const n = row[1];
+      const value = v == null || String(v).trim() === '' ? null : String(v);
+      const count = typeof n === 'bigint' ? Number(n) : Number(n);
+      return { value, count };
+    }));
+    return { items, capped, numeric: isNumericColumn(items.map((i) => i.value)) };
+  }, [cur, cols, view]);
 
   const runSql = async () => {
     const rpc = job.current.rpc; if (!rpc || !sql.trim()) return;
@@ -135,8 +151,8 @@ export default function SqlViewer({ file, dump, onReport }: { file: File; dump?:
           </div>
           {source && rows && (
             <DataGrid source={source} colHead={(c) => rows.cols[c]} colName={(c) => rows.cols[c]} resetKey={`${cur}|${rows.cols.join('\u0001')}`} testId="sql-grid"
-              serverSide={!!cur} onViewChange={onView} rowInfo={cur && !plain && matched != null ? t('{0} 行 / 全 {1} 行', matched.toLocaleString(), (meta.counts[cur] ?? matched).toLocaleString()) : undefined}
-              emptyText={rows.cols.length ? t('0 件です') : t('実行結果の表はありません')} className="dbgrid" />
+              serverSide={!!cur} onViewChange={onView} rowInfo={cur && !plain && matched != null ? t('{1} 件中 {0} 件を表示', matched.toLocaleString(), (meta.counts[cur] ?? matched).toLocaleString()) : undefined}
+              valueList={cur ? valueList : undefined} emptyText={rows.cols.length ? t('0 件です') : t('実行結果の表はありません')} className="dbgrid" />
           )}
           {rows?.truncated && <p className="hint">{t('結果が多いため、先頭 {0} 行だけを表示しています。', rows.values.length.toLocaleString())}</p>}
           {cur && total != null && total > PAGE && (

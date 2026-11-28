@@ -1,8 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { t } from '../i18n';
 import { useColResize } from './colResize';
+import FilterMenu, { FunnelIcon } from './FilterMenu';
 import { allSel, cellSel, colSel, extendTo, moveSel, rangeOf, rowSel, toTsv, type Sel } from './gridSelect';
-import { buildOrder, emptyView, findCells, isPlainView, nextSort, type ViewState } from './gridView';
+import {
+  buildOrder, collectValues, emptyView, findCells, isActiveFilter, isPlainView, otherFiltersOk,
+  VALUE_LIST_LIMIT, type ValueList, type ViewState,
+} from './gridView';
 
 /**
  * 表形式のデータ（CSV・TSV・SQLite・Parquet・Access）を共通で表示する部品。
@@ -55,6 +59,8 @@ interface Props {
   scopeNote?: string;
   /** 検索欄の横に出す操作（1 行目の固定の切替など） */
   extra?: ReactNode;
+  /** 値一覧をデータ側（SQL など）で取る。無ければ表示中の表から集める */
+  valueList?: (col: number, search: string, limit: number) => Promise<ValueList>;
 }
 
 /** セル内の改行は、空白と区別できるよう薄い「↵」の記号にして表示する（全文表示は改行のまま） */
@@ -66,23 +72,29 @@ const withBreaks = (s: string): ReactNode => {
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const strLen = (x: string) => { let k = 0; for (const ch of x.slice(0, 80)) k += ch.charCodeAt(0) > 0x2e80 ? 1.9 : 1; return k; };
 
-export default function DataGrid({ source: raw, serverSide, onViewChange, rowInfo, scopeNote, extra, colHead, colName, colHint, rowLabel, resetKey, testId, emptyText, loading, className, freezeFirstRow }: Props) {
+export default function DataGrid({ source: raw, serverSide, onViewChange, rowInfo, scopeNote, extra, valueList, colHead, colName, colHint, rowLabel, resetKey, testId, emptyText, loading, className, freezeFirstRow }: Props) {
   const nc = raw.ncols;
   const base = freezeFirstRow && raw.nrows > 0 ? 1 : 0; // 固定した 1 行目は thead に置く（並べ替え・絞り込みの対象外）
 
   // 見え方の指定：入力中の値（draft）と、少し待って確定した値（view）
   const [draft, setDraft] = useState<ViewState>(() => emptyView(nc));
   const [view, setView] = useState<ViewState>(() => emptyView(nc));
-  const [showFilters, setShowFilters] = useState(false);
+  const [openCol, setOpenCol] = useState<number | null>(null);
   const lastSent = useRef<string>(JSON.stringify(emptyView(nc)));
-  useEffect(() => { const e = emptyView(nc); setDraft(e); setView(e); lastSent.current = JSON.stringify(e); }, [resetKey, nc]);
+  useEffect(() => { const e = emptyView(nc); setDraft(e); setView(e); setOpenCol(null); lastSent.current = JSON.stringify(e); }, [resetKey, nc]);
   useEffect(() => { const id = setTimeout(() => setView((v) => (JSON.stringify(v) === JSON.stringify(draft) ? v : draft)), 250); return () => clearTimeout(id); }, [draft]);
   useEffect(() => {
     if (!serverSide || !onViewChange) return;
     const j = JSON.stringify(view); if (j === lastSent.current) return;
     lastSent.current = j; onViewChange(view);
   }, [view, serverSide, onViewChange]);
-  const commit = (v: ViewState) => { setDraft(v); setView(v); }; // 並べ替えはすぐ反映
+  const commit = (v: ViewState) => { setDraft(v); setView(v); }; // 並べ替え・フィルターの確定はすぐ反映
+  const loadValues = useCallback((col: number, search: string) => {
+    if (valueList) return valueList(col, search, VALUE_LIST_LIMIT);
+    return Promise.resolve(collectValues(raw, col, {
+      firstRow: base, skip: (r) => !otherFiltersOk(raw, view, r, col), search, blankLabel: t('(空白セル)'), limit: VALUE_LIST_LIMIT,
+    }));
+  }, [valueList, raw, view, base]);
 
   // メモリ上の表は、ここで絞り込み・並べ替えをして「見せる行」の並びを作る
   const ord = useMemo(() => (serverSide ? null : buildOrder(raw, view, base)), [raw, view, serverSide, base]);
@@ -101,7 +113,7 @@ export default function DataGrid({ source: raw, serverSide, onViewChange, rowInf
     const sample = new Set<number>(); for (let r = 0; r < Math.min(nr0, 100); r++) sample.add(r);
     for (let i = 0; i < 100 && nr0 > 100; i++) sample.add(Math.floor((i * nr0) / 100)); if (nr0) sample.add(nr0 - 1);
     const w = Array.from({ length: nc }, (_, c) => {
-      let m = Math.max(strLen(colName(c)) + 3, colHint?.(c) ?? 0); // +3：並べ替えボタンの分
+      let m = Math.max(strLen(colName(c)) + 3, colHint?.(c) ?? 0); // +3：フィルターボタンの分
       for (const r of sample) { const v = raw.cell(r, c); m = Math.max(m, v == null ? 4 : strLen(v)); }
       return clamp(Math.ceil(m * 8.8 + 32), 84, 320);
     });
@@ -276,7 +288,7 @@ export default function DataGrid({ source: raw, serverSide, onViewChange, rowInf
 
   const aText = active ? src.cell(active.r, active.c) : null;
   const multi = !!rg && (rg.r1 > rg.r0 || rg.c1 > rg.c0);
-  const style = { '--rh': ROW_H + 'px', '--fh': base ? ROW_H + 'px' : '0px', '--fr': showFilters ? '40px' : '0px', '--rnw': (rz.widths?.[0] ?? 56) + 'px' } as CSSProperties;
+  const style = { '--rh': ROW_H + 'px', '--fh': base ? ROW_H + 'px' : '0px', '--fr': '0px', '--rnw': (rz.widths?.[0] ?? 56) + 'px' } as CSSProperties;
   return (
     <div className="dgrid-wrap" data-testid={testId} onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F')) { e.preventDefault(); searchRef.current?.focus(); searchRef.current?.select(); } }}>
       <div className="dgrid-bar" role="search">
@@ -291,13 +303,12 @@ export default function DataGrid({ source: raw, serverSide, onViewChange, rowInf
         <span className="count" role="status" aria-live="polite" data-testid="grid-hits">
           {qLower ? (found.hits.length ? (serverSide ? t('このページに {0} 件', found.hits.length.toLocaleString()) : t('{0} / {1} 件', (hitPos + 1).toLocaleString(), found.hits.length.toLocaleString() + (found.capped ? '+' : ''))) : t('見つかりません')) : ''}
         </span>
-        <button type="button" aria-pressed={showFilters} onClick={() => setShowFilters((x) => !x)} data-testid="grid-filter-toggle">{t('列ごとの絞り込み')}</button>
         <button type="button" onClick={() => { commit(emptyView(nc)); }} disabled={isPlainView(draft) && isPlainView(view)} data-testid="grid-reset">{t('並べ替え・絞り込みを解除')}</button>
         {extra}
       </div>
       {(rowInfo || (ord && !serverSide) || scopeNote) && (
         <p className="dgrid-info" data-testid="grid-rowinfo">
-          {rowInfo ?? (ord ? t('{0} 行 / 全 {1} 行', (src.nrows - base).toLocaleString(), (raw.nrows - base).toLocaleString()) : '')}
+          {rowInfo ?? ((ord && view.filters.some(isActiveFilter)) ? t('{1} 件中 {0} 件を表示', (src.nrows - base).toLocaleString(), (raw.nrows - base).toLocaleString()) : '')}
           {scopeNote ? <span className="scope">{(rowInfo || ord ? ' · ' : '') + scopeNote}</span> : null}
         </p>
       )}
@@ -311,16 +322,19 @@ export default function DataGrid({ source: raw, serverSide, onViewChange, rowInf
               <th className="rn corner" data-c="all" role="columnheader" title={t('すべて選択')} aria-label={t('すべて選択')}>#{rz.handle(0)}</th>
               {cols.map((c) => {
                 const so = view.sort && view.sort.col === c ? view.sort.dir : null;
+                const filtered = isActiveFilter(view.filters[c]);
                 return (
                   <th key={c} data-c={c} role="columnheader" title={colName(c)} aria-sort={so === 'asc' ? 'ascending' : so === 'desc' ? 'descending' : undefined}
                     className={sel && (sel.mode === 'col' || sel.mode === 'all') && inCol(c) ? 'hl' : undefined}>
                     <div className="hw">
                       <div className="ht">{colHead(c)}</div>
-                      <button type="button" className={'sortbtn' + (so ? ' on' : '')} data-testid={`sort-${c}`} data-sort={so ?? 'none'}
-                        aria-label={so === 'asc' ? t('{0} を降順に並べ替え', colName(c)) : so === 'desc' ? t('{0} の並べ替えを解除', colName(c)) : t('{0} を昇順に並べ替え', colName(c))}
-                        title={so === 'asc' ? t('昇順（クリックで降順）') : so === 'desc' ? t('降順（クリックで解除）') : t('クリックで昇順に並べ替え')}
-                        onClick={(e) => { e.stopPropagation(); commit({ ...draft, sort: nextSort(view.sort, c) }); }}>
-                        {so === 'asc' ? '▲' : so === 'desc' ? '▼' : '↕'}
+                      <button type="button" className={'fltbtn' + (filtered || so ? ' on' : '') + (filtered ? ' filtered' : '')}
+                        data-testid={`filter-btn-${c}`} data-sort={so ?? 'none'} data-filtered={filtered ? '1' : '0'}
+                        aria-haspopup="dialog" aria-expanded={openCol === c}
+                        aria-label={filtered ? t('{0} のフィルター（適用中）', colName(c)) : t('{0} のフィルター', colName(c))}
+                        title={filtered ? t('フィルターを適用中') : t('フィルター')}
+                        onClick={(e) => { e.stopPropagation(); setOpenCol((x) => (x === c ? null : c)); }}>
+                        {filtered ? <FunnelIcon /> : so === 'asc' ? '▲' : so === 'desc' ? '▼' : '▾'}
                       </button>
                     </div>
                     {rz.handle(c + 1)}
@@ -328,18 +342,6 @@ export default function DataGrid({ source: raw, serverSide, onViewChange, rowInf
                 );
               })}
             </tr>
-            {showFilters && (
-              <tr className="filters" aria-label={t('列ごとの絞り込み')}>
-                <th className="rn corner" aria-hidden="true" />
-                {cols.map((c) => (
-                  <th key={c}>
-                    <input value={draft.filters[c] ?? ''} placeholder={t('絞り込み')} aria-label={t('{0} を絞り込み', colName(c))} data-testid={`filter-${c}`}
-                      onChange={(e) => { const f = [...draft.filters]; f[c] = e.target.value; setDraft({ ...draft, filters: f }); }}
-                      onKeyDown={(e) => { if (e.key === 'Escape') { const f = [...draft.filters]; f[c] = ''; commit({ ...draft, filters: f }); } }} />
-                  </th>
-                ))}
-              </tr>
-            )}
             {base ? renderRow(0, true) : null}
           </thead>
           <tbody>
@@ -368,6 +370,21 @@ export default function DataGrid({ source: raw, serverSide, onViewChange, rowInf
           </pre>
         )}
       </div>
+      {openCol != null && typeof document !== 'undefined' && (() => {
+        const btn = document.querySelector<HTMLElement>(`[data-testid="filter-btn-${openCol}"]`);
+        if (!btn) return null;
+        const c = openCol;
+        return (
+          <FilterMenu
+            col={c} colName={colName(c)} button={btn} current={view.filters[c] ?? {}}
+            sort={view.sort && view.sort.col === c ? view.sort.dir : null}
+            load={(search) => loadValues(c, search)}
+            onSort={(dir) => { commit({ ...draft, sort: dir ? { col: c, dir } : null }); setOpenCol(null); }}
+            onApply={(f) => { const filters = view.filters.map((x, i) => (i === c ? f : x)); commit({ ...draft, filters }); setOpenCol(null); }}
+            onClose={() => setOpenCol(null)}
+          />
+        );
+      })()}
     </div>
   );
 }
