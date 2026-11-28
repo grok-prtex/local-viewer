@@ -45,6 +45,12 @@ interface Props {
   className?: string;
 }
 
+/** セル内の改行は、空白と区別できるよう薄い「↵」の記号にして表示する（全文表示は改行のまま） */
+const withBreaks = (s: string): ReactNode => {
+  if (!/[\r\n]/.test(s)) return s;
+  const parts = s.split(/\r\n|\r|\n/);
+  return parts.map((x, i) => (i < parts.length - 1 ? <span key={i}>{x}<span className="nl" aria-hidden="true">↵</span></span> : x));
+};
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const strLen = (x: string) => { let k = 0; for (const ch of x.slice(0, 80)) k += ch.charCodeAt(0) > 0x2e80 ? 1.9 : 1; return k; };
 
@@ -53,17 +59,23 @@ export default function DataGrid({ source: src, colHead, colName, colHint, rowLa
   const nr = Math.min(src.nrows, MAX_ROWS);
   const lab = rowLabel ?? ((r: number) => (r + 1).toLocaleString());
 
-  // 見出し・先頭 100 行の長さから初期の列幅を決める（長い値は 320px で切り、ドラッグで広げられる）
+  // 行番号の欄は、一番大きい行番号（カンマ込み）が折り返さず収まる幅にする
+  const rnW = Math.max(48, (nr ? lab(nr - 1).length : 1) * 8 + 28);
+  // 見出し・先頭付近と全体の標本の長さから初期の列幅を決める（長い値は 320px で切り、ドラッグで広げられる）
   const init = useMemo(() => {
+    // 先頭 100 行に加え、全体から等間隔に 100 行と最後の行も見る（下のほうで桁が増える列でも切れないように）
+    const sample = new Set<number>(); for (let r = 0; r < Math.min(nr, 100); r++) sample.add(r);
+    for (let i = 0; i < 100 && nr > 100; i++) sample.add(Math.floor((i * nr) / 100)); if (nr) sample.add(nr - 1);
     const w = Array.from({ length: nc }, (_, c) => {
       let m = Math.max(strLen(colName(c)), colHint?.(c) ?? 0);
-      for (let r = 0; r < Math.min(nr, 100); r++) { const v = src.cell(r, c); m = Math.max(m, v == null ? 4 : strLen(v)); }
-      return clamp(Math.ceil(m * 8.4 + 28), 64, 320);
+      for (const r of sample) { const v = src.cell(r, c); m = Math.max(m, v == null ? 4 : strLen(v)); }
+      return clamp(Math.ceil(m * 8.8 + 32), 68, 320);
     });
-    return [clamp(String(nr).length * 9 + 28, 48, 100), ...w];
+    return [rnW, ...w];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [src, nc, resetKey]);
-  const rz = useColResize(nc + 1, resetKey, init);
+  }, [src, nc, resetKey, rnW]);
+  const widthKey = useMemo(() => ({}), [resetKey, rnW]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rz = useColResize(nc + 1, widthKey, init);
 
   const box = useRef<HTMLDivElement>(null);
   const [top, setTop] = useState(0);
@@ -204,7 +216,7 @@ export default function DataGrid({ source: src, colHead, colName, colHint, rowLa
           const isAct = !!active && active.r === r && active.c === c;
           const cls = (v == null ? 'nul' : '') + (inSel ? ' sel' : '') + (isAct ? ' act' : '');
           const s = v == null ? 'NULL' : v.length > CELL_MAX ? v.slice(0, CELL_MAX) + '…' : v;
-          return <td key={c} data-r={r} data-ci={c + 1} className={cls || undefined} aria-selected={inSel || undefined} title={v != null && v.length > 24 ? v.slice(0, 400) : undefined}>{s}</td>;
+          return <td key={c} data-r={r} data-ci={c + 1} className={cls || undefined} aria-selected={inSel || undefined} title={v != null && (v.length > 24 || /[\r\n]/.test(v)) ? v.slice(0, 400) : undefined}>{v == null ? s : withBreaks(s)}</td>;
         })}
       </tr>,
     );

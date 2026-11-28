@@ -35,7 +35,12 @@ test.describe('CSV：セル選択とコピー', () => {
     await expect(c).toHaveClass(/act/);
     await page.screenshot({ path: `${SHOTS}/table-csv-fulltext.png` });
     // 改行・引用符を含む値は、全文では改行のまま
+    // 表の中では改行が「↵」で分かり、空白とは違って見える
+    await expect(cell(g, 2, 2).locator('.nl')).toHaveCount(2);
+    await expect(cell(g, 2, 2)).toContainText('1行目↵2行目↵');
+    await expect(cell(g, 1, 2).locator('.nl')).toHaveCount(0);
     await cell(g, 2, 2).click();
+    await page.screenshot({ path: `${SHOTS}/table-csv-newline.png` });
     expect(await page.getByTestId('grid-full').innerText()).toBe('1行目\n2行目\n"引用符"と,カンマ');
     // ドラッグで範囲
     const a = (await cell(g, 1, 0).boundingBox())!, b = (await cell(g, 3, 2).boundingBox())!;
@@ -93,6 +98,12 @@ test.describe('CSV：セル選択とコピー', () => {
     const box = g.locator('.dgrid');
     await box.evaluate((e) => { e.scrollTop = e.scrollHeight; });
     await expect(cell(g, N, 1)).toHaveText(`部品${N}`);
+    // 行番号の欄は桁数に合わせた幅で、折り返さず・切れない
+    const rnl = g.locator(`td.rn[data-r="${N}"]`);
+    await expect(rnl).toHaveText((N + 1).toLocaleString());
+    expect(await rnl.evaluate((e) => e.scrollWidth <= e.clientWidth && e.getBoundingClientRect().height <= 29)).toBe(true);
+    // 下のほうで桁が増える値（60001・部品60000）も、最初の列幅で切れない
+    for (const c of [0, 1]) expect(await cell(g, N, c).evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
     const hb = (await g.locator('thead th').nth(1).boundingBox())!, bb = (await box.boundingBox())!;
     expect(Math.abs(hb.y - bb.y)).toBeLessThan(3); // スクロールしても見出しは上端
     expect(await g.locator('tbody tr').count()).toBeLessThan(80);

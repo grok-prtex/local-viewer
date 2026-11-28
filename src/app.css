@@ -445,3 +445,4 @@ th:has(> .col-rs) { padding-right: 26px; }
 .dgrid-full { margin: var(--sp-2) 0 0; padding: var(--sp-3); max-height: 168px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--paper-2); border: 1px solid var(--line); border-radius: var(--r-md); font-family: var(--font-mono); font-size: 13px; line-height: 1.6; color: var(--ink); user-select: text; -webkit-user-select: text; }
 .dgrid-full:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .dgrid-full.nul { color: var(--ink-3); font-style: italic; }
+.dgrid td .nl { color: var(--signal-ink); opacity: .75; font-size: .85em; margin: 0 2px; font-family: var(--font-sans); }
