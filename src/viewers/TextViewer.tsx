@@ -57,7 +57,7 @@ function HtmlRunner({ html }: { html: string }) {
   return <iframe ref={ref} className="mail-frame" style={{ width: '100%', height: '70vh', minHeight: 420, background: '#fff' }} sandbox="allow-scripts" src="/run-sandbox.html" title={t('HTML の表示')} data-testid="html-frame" />;
 }
 
-export default function TextViewer({ file }: { file: File }) {
+export default function TextViewer({ file, maxBytes = MAX_BYTES }: { file: File; /** これより大きいファイルは先頭だけ読む（既定 30 MB） */ maxBytes?: number }) {
   const ext = extOf(file.name) || file.name.toLowerCase();
   const mode: TextMode = textMode(ext);
   const [bytes, setBytes] = useState<Uint8Array | null>(null);
@@ -74,9 +74,9 @@ export default function TextViewer({ file }: { file: File }) {
 
   useEffect(() => {
     let alive = true;
-    file.slice(0, MAX_BYTES).arrayBuffer().then((b) => alive && setBytes(new Uint8Array(b))).catch(() => alive && setErr(t('ファイルを読み込めませんでした。')));
+    file.slice(0, maxBytes).arrayBuffer().then((b) => alive && setBytes(new Uint8Array(b))).catch(() => alive && setErr(t('ファイルを読み込めませんでした。')));
     return () => { alive = false; };
-  }, [file]);
+  }, [file, maxBytes]);
 
   const decoded = useMemo(() => {
     if (!bytes) return null;
@@ -186,7 +186,7 @@ export default function TextViewer({ file }: { file: File }) {
         <select value={enc} onChange={(e) => setEnc(e.target.value as typeof enc)} aria-label={t('文字コード')} data-testid="encoding">
           {ENCODINGS.map((x) => <option key={x} value={x}>{x === '自動' ? t('自動（{0}）', decoded.encoding) : x}</option>)}
         </select>
-        <span className="mono dims" data-testid="text-info">{jsonlView ? (view.errors ? t('{0} 件・解釈できない行 {1}｜JSON Lines', view.records.toLocaleString(), view.errors.toLocaleString()) : t('{0} 件｜JSON Lines', view.records.toLocaleString())) : t('{0} 行｜テキスト', n.toLocaleString())}{file.size > MAX_BYTES ? t('（先頭 30 MB）') : ''}{!view.hl && TEXT_LANG[ext] ? t(' · 大きいためハイライトなし') : ''}</span>
+        <span className="mono dims" data-testid="text-info">{jsonlView ? (view.errors ? t('{0} 件・解釈できない行 {1}｜JSON Lines', view.records.toLocaleString(), view.errors.toLocaleString()) : t('{0} 件｜JSON Lines', view.records.toLocaleString())) : t('{0} 行｜テキスト', n.toLocaleString())}{file.size > maxBytes ? (maxBytes === MAX_BYTES ? t('（先頭 30 MB）') : t('（先頭 {0} MB）', maxBytes >> 20)) : ''}{!view.hl && TEXT_LANG[ext] ? t(' · 大きいためハイライトなし') : ''}</span>
       </div>
       {showSearch && !showRendered && (
         <div className="findbar">

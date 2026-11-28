@@ -3,7 +3,7 @@ import { ftypBrand, imageSub, mediaKind } from './media';
 import { psdVersion } from './adobe';
 export type FormatKind =
   | 'pdf' | 'eml' | 'msg' | 'stl' | 'step' | 'iges' | 'u3d' | 'dxf' | 'zip'
-  | 'csv' | 'image' | 'video' | 'audio' | 'text' | 'sqlite' | 'access' | 'joblib' | 'ipynb'
+  | 'csv' | 'image' | 'video' | 'audio' | 'text' | 'sqlite' | 'sqldump' | 'access' | 'joblib' | 'ipynb'
   | 'model3d' | 'archive' | 'tsv' | 'parquet' | 'mbox' | 'font' | 'ifc' | 'bimnative' | 'psd' | 'unknown';
 
 export interface FormatInfo {
@@ -20,6 +20,7 @@ export const FORMATS: FormatInfo[] = [
   { kind: 'tsv', label: 'TSV', group: 'Office', exts: ['tsv', 'tab'], ready: true },
   { kind: 'parquet', label: 'Parquet', group: 'Office', exts: ['parquet'], ready: true },
   { kind: 'sqlite', label: 'SQLite', group: 'Office', exts: ['sqlite', 'sqlite3', 'db', 'db3'], ready: true },
+  { kind: 'sqldump', label: 'SQL（ダンプをテーブルとして表示）', group: 'Office', exts: ['sql'], ready: true },
   { kind: 'access', label: 'Access', group: 'Office', exts: ['mdb', 'accdb'], ready: true },
   { kind: 'joblib', label: 'joblib / pickle', group: 'Code', exts: ['joblib', 'pkl', 'pickle'], ready: true },
   { kind: 'eml', label: 'EML', group: 'Mail', exts: ['eml'], ready: true },
@@ -41,7 +42,7 @@ export const FORMATS: FormatInfo[] = [
   { kind: 'text', label: 'HTML', group: 'Text', exts: ['html', 'htm'], ready: true },
   { kind: 'text', label: 'PLC・NC（ST / SCL / G コード）', group: 'Code', exts: ['st', 'scl', 'nc', 'gcode', 'tap'], ready: true },
   { kind: 'ipynb', label: 'Jupyter ノートブック', group: 'Code', exts: ['ipynb'], ready: true },
-  { kind: 'text', label: 'ソースコード', group: 'Code', exts: Object.keys(TEXT_LANG).filter((x) => !['txt', 'log', 'ini', 'cfg', 'conf', 'toml', 'env', 'md', 'json', 'xml', 'yaml', 'yml', 'html', 'htm', 'st', 'scl', 'nc', 'gcode', 'tap', 'csv_txt', 'text', 'out', 'markdown', 'jsonc', 'geojson', 'jsonl', 'ndjson', 'jsonlines', 'xsd', 'svgz', 'plist', 'csproj', 'vcxproj', 'xhtml', 'properties', 'ngc', 'cnc'].includes(x)), ready: true },
+  { kind: 'text', label: 'ソースコード', group: 'Code', exts: Object.keys(TEXT_LANG).filter((x) => !['txt', 'log', 'ini', 'cfg', 'conf', 'toml', 'env', 'md', 'json', 'xml', 'yaml', 'yml', 'html', 'htm', 'st', 'scl', 'nc', 'gcode', 'tap', 'csv_txt', 'text', 'out', 'markdown', 'jsonc', 'geojson', 'jsonl', 'ndjson', 'jsonlines', 'xsd', 'svgz', 'plist', 'csproj', 'vcxproj', 'xhtml', 'sql', 'properties', 'ngc', 'cnc'].includes(x)), ready: true },
   { kind: 'image', label: '一般的な画像', group: 'Image', exts: ['png', 'jpg', 'gif', 'webp', 'avif', 'bmp', 'svg', 'ico'], ready: true },
   { kind: 'image', label: 'HEIC / HEIF', group: 'Image', exts: ['heic', 'heif'], ready: true },
   { kind: 'image', label: 'TIFF', group: 'Image', exts: ['tif', 'tiff'], ready: true },
@@ -141,6 +142,7 @@ export function detectFormat(name: string, head: Uint8Array): FormatKind {
     if (ext === 'mdb' || ext === 'accdb') return 'access';
     return 'msg';
   }
+  if (ext === 'sql' && looksText(head)) return 'sqldump';
   // テキスト系（.ts は MPEG-TS 動画と重なるため、先頭が同期バイト 0x47 でなければテキスト）
   if (ext in TEXT_LANG && looksText(head) && !(ext === 'ts' && head[0] === 0x47)) return 'text';
   if (ext !== 'pdf' && ext !== 'dxf' && ext !== 'eml' && ext !== 'step' && ext !== 'stp') {

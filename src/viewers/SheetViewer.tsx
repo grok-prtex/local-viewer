@@ -62,10 +62,8 @@ export default function SheetViewer({ file, tsv }: { file: File; csv?: boolean; 
   if (!source) return <Progress p={prog} />;
   return (
     <div>
-      <div className="dgrid-opts">
-        <label><input type="checkbox" checked={freeze} onChange={(e) => setFreeze(e.target.checked)} data-testid="freeze-first" />{t('1 行目を見出しとして固定')}</label>
-      </div>
-      <DataGrid source={source} freezeFirstRow={freeze} colHead={colName} colName={colName} resetKey={file} testId="sheet" emptyText={t('データがありません')} />
+      <DataGrid source={source} freezeFirstRow={freeze} colHead={colName} colName={colName} resetKey={file} testId="sheet" emptyText={t('データがありません')}
+        extra={<label className="dgrid-opt"><input type="checkbox" checked={freeze} onChange={(e) => setFreeze(e.target.checked)} data-testid="freeze-first" />{t('1 行目を見出しとして固定')}</label>} />
       <p className="hint">{tsv ? t('TSV は値のみの表示です。') : t('CSV は値のみの表示です。')}</p>
     </div>
   );

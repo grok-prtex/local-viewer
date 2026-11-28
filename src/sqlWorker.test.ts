@@ -9,9 +9,14 @@ async function makeWorker() {
   const sent: any[] = [];
   const sandbox: any = { Uint8Array, JSON, Number, String, RegExp, console, importScripts: () => {}, initSqlJs: () => Promise.resolve(SQL), self: { postMessage: (m: unknown) => sent.push(m) } };
   vm.runInNewContext(readFileSync('public/sql-worker.js', 'utf8'), sandbox);
-  const post = async (data: object) => { sent.length = 0; await sandbox.self.onmessage({ data }); return sent[0]; };
+  const call = async (data: object) => { sent.length = 0; await sandbox.self.onmessage({ data }); return sent[0]; };
+  // 開いてから問い合わせる（本物と同じく、開いたデータベースは Worker の中に残る）
+  const post = async (data: any) => {
+    if (data.buffer) { const o = await call({ id: 1, op: 'open', buffer: data.buffer }); if (data.sql == null) return o; }
+    return call({ id: 2, op: 'query', sql: data.sql, user: true });
+  };
   const db = (sql: string) => { const d = new SQL.Database(); d.run(sql); const b = d.export(); d.close(); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
-  return { post, db };
+  return { post, db, call };
 }
 
 describe('SQLite ワーカー：整数と 0 件', () => {
@@ -42,9 +47,10 @@ describe('SQLite ワーカー：整数と 0 件', () => {
     const p = await post({ buffer, sql: 'PRAGMA table_info(t)' });
     expect(p.result[0].columns).toContain('name');
     const w = await post({ buffer, sql: 'DELETE FROM t' });
-    expect(w).toEqual({ ok: false, error: 'readonly' });
+    expect(w).toEqual({ id: 2, ok: false, error: 'readonly' });
     const meta = await post({ buffer });
     expect(meta.counts).toEqual({ t: 1 });
+    expect(meta.rowid).toEqual({ t: true });
   });
   it('結果が多すぎるときは先頭 10 万行で打ち切る', async () => {
     const { post, db } = await makeWorker();
@@ -52,5 +58,19 @@ describe('SQLite ワーカー：整数と 0 件', () => {
     const r = await post({ buffer, sql: 'WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 100005) SELECT x FROM c' });
     expect(r.result[0].values).toHaveLength(100000);
     expect(r.truncated).toBe(true);
+  });
+  it('開いたまま問い合わせを重ねられる・テーブルは rowid の有無を返す・閉じられる', async () => {
+    const { call, db } = await makeWorker();
+    const buffer = db('CREATE TABLE a (x); CREATE TABLE w (k TEXT PRIMARY KEY, v) WITHOUT ROWID; CREATE VIEW vw AS SELECT * FROM a; INSERT INTO a VALUES (1), (2);');
+    const o = await call({ id: 1, op: 'open', buffer });
+    expect(o.rowid).toEqual({ a: true, w: false, vw: false });
+    expect(o.id).toBe(1);
+    const q1 = await call({ id: 2, op: 'query', sql: 'SELECT COUNT(*) FROM a' });
+    const q2 = await call({ id: 3, op: 'query', sql: 'SELECT x FROM a ORDER BY x DESC' });
+    expect([q1.id, String(q1.result[0].values[0][0]), q2.id, q2.result[0].values.map(String)]).toEqual([2, '2', 3, ['2', '1']]);
+    // 画面が作る SQL（user なし）は内部用。利用者の書いた SQL（user あり）だけ読み取り専用に制限
+    expect((await call({ id: 4, op: 'query', sql: 'DROP TABLE a', user: true })).error).toBe('readonly');
+    await call({ id: 5, op: 'close' });
+    expect((await call({ id: 6, op: 'query', sql: 'SELECT 1' })).ok).toBe(false);
   });
 });

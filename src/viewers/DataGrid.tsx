@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { t } from '../i18n';
 import { useColResize } from './colResize';
 import { allSel, cellSel, colSel, extendTo, moveSel, rangeOf, rowSel, toTsv, type Sel } from './gridSelect';
+import { buildOrder, emptyView, findCells, isPlainView, nextSort, type ViewState } from './gridView';
 
 /**
  * 表形式のデータ（CSV・TSV・SQLite・Parquet・Access）を共通で表示する部品。
@@ -45,6 +46,15 @@ interface Props {
   emptyText?: string;
   loading?: boolean;
   className?: string;
+  /** true：並べ替え・絞り込み・検索をデータ側（SQL など）で行う。表示順・行はこの source のまま使い、変更は onViewChange で知らせる */
+  serverSide?: boolean;
+  onViewChange?: (v: ViewState) => void;
+  /** 絞り込み後の行数などの案内（serverSide のとき親が渡す） */
+  rowInfo?: string;
+  /** 並べ替え・絞り込み・検索の対象が表示中のデータだけのときの断り書き */
+  scopeNote?: string;
+  /** 検索欄の横に出す操作（1 行目の固定の切替など） */
+  extra?: ReactNode;
 }
 
 /** セル内の改行は、空白と区別できるよう薄い「↵」の記号にして表示する（全文表示は改行のまま） */
@@ -56,26 +66,48 @@ const withBreaks = (s: string): ReactNode => {
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const strLen = (x: string) => { let k = 0; for (const ch of x.slice(0, 80)) k += ch.charCodeAt(0) > 0x2e80 ? 1.9 : 1; return k; };
 
-export default function DataGrid({ source: src, colHead, colName, colHint, rowLabel, resetKey, testId, emptyText, loading, className, freezeFirstRow }: Props) {
-  const nc = src.ncols;
+export default function DataGrid({ source: raw, serverSide, onViewChange, rowInfo, scopeNote, extra, colHead, colName, colHint, rowLabel, resetKey, testId, emptyText, loading, className, freezeFirstRow }: Props) {
+  const nc = raw.ncols;
+  const base = freezeFirstRow && raw.nrows > 0 ? 1 : 0; // 固定した 1 行目は thead に置く（並べ替え・絞り込みの対象外）
+
+  // 見え方の指定：入力中の値（draft）と、少し待って確定した値（view）
+  const [draft, setDraft] = useState<ViewState>(() => emptyView(nc));
+  const [view, setView] = useState<ViewState>(() => emptyView(nc));
+  const [showFilters, setShowFilters] = useState(false);
+  const lastSent = useRef<string>(JSON.stringify(emptyView(nc)));
+  useEffect(() => { const e = emptyView(nc); setDraft(e); setView(e); lastSent.current = JSON.stringify(e); }, [resetKey, nc]);
+  useEffect(() => { const id = setTimeout(() => setView((v) => (JSON.stringify(v) === JSON.stringify(draft) ? v : draft)), 250); return () => clearTimeout(id); }, [draft]);
+  useEffect(() => {
+    if (!serverSide || !onViewChange) return;
+    const j = JSON.stringify(view); if (j === lastSent.current) return;
+    lastSent.current = j; onViewChange(view);
+  }, [view, serverSide, onViewChange]);
+  const commit = (v: ViewState) => { setDraft(v); setView(v); }; // 並べ替えはすぐ反映
+
+  // メモリ上の表は、ここで絞り込み・並べ替えをして「見せる行」の並びを作る
+  const ord = useMemo(() => (serverSide ? null : buildOrder(raw, view, base)), [raw, view, serverSide, base]);
+  const src = useMemo<GridSource>(() => (ord ? { nrows: base + ord.length, ncols: raw.ncols, cell: (d, c) => raw.cell(d < base ? d : ord[d - base], c) } : raw), [raw, ord, base]);
   const nr = Math.min(src.nrows, MAX_ROWS);
-  const lab = rowLabel ?? ((r: number) => (r + 1).toLocaleString());
+  const mapRow = (d: number) => (ord && d >= base ? ord[d - base] : d);
+  const rowLab = rowLabel ?? ((r: number) => (r + 1).toLocaleString());
+  const lab = (d: number) => rowLab(mapRow(d));
 
   // 行番号の欄は、一番大きい行番号（カンマ込み）が折り返さず収まる幅にする
-  const rnW = Math.max(48, (nr ? lab(nr - 1).length : 1) * 8 + 28);
+  const rnW = Math.max(48, (raw.nrows ? rowLab(raw.nrows - 1).length : 1) * 8 + 28);
+  const nr0 = Math.min(raw.nrows, MAX_ROWS);
   // 見出し・先頭付近と全体の標本の長さから初期の列幅を決める（長い値は 320px で切り、ドラッグで広げられる）
   const init = useMemo(() => {
     // 先頭 100 行に加え、全体から等間隔に 100 行と最後の行も見る（下のほうで桁が増える列でも切れないように）
-    const sample = new Set<number>(); for (let r = 0; r < Math.min(nr, 100); r++) sample.add(r);
-    for (let i = 0; i < 100 && nr > 100; i++) sample.add(Math.floor((i * nr) / 100)); if (nr) sample.add(nr - 1);
+    const sample = new Set<number>(); for (let r = 0; r < Math.min(nr0, 100); r++) sample.add(r);
+    for (let i = 0; i < 100 && nr0 > 100; i++) sample.add(Math.floor((i * nr0) / 100)); if (nr0) sample.add(nr0 - 1);
     const w = Array.from({ length: nc }, (_, c) => {
-      let m = Math.max(strLen(colName(c)), colHint?.(c) ?? 0);
-      for (const r of sample) { const v = src.cell(r, c); m = Math.max(m, v == null ? 4 : strLen(v)); }
-      return clamp(Math.ceil(m * 8.8 + 32), 68, 320);
+      let m = Math.max(strLen(colName(c)) + 3, colHint?.(c) ?? 0); // +3：並べ替えボタンの分
+      for (const r of sample) { const v = raw.cell(r, c); m = Math.max(m, v == null ? 4 : strLen(v)); }
+      return clamp(Math.ceil(m * 8.8 + 32), 76, 320);
     });
     return [rnW, ...w];
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [src, nc, resetKey, rnW]);
+  }, [raw, nc, resetKey, rnW]);
   const widthKey = useMemo(() => ({}), [resetKey, rnW]); // eslint-disable-line react-hooks/exhaustive-deps
   const rz = useColResize(nc + 1, widthKey, init);
 
@@ -104,11 +136,24 @@ export default function DataGrid({ source: src, colHead, colName, colHint, rowLa
   });
   useEffect(() => { if (!note) return; const id = setTimeout(() => setNote(''), 2500); return () => clearTimeout(id); }, [note]);
 
-  const base = freezeFirstRow && nr > 0 ? 1 : 0; // 固定した 1 行目は thead に置く
   const first = Math.max(base, Math.floor(top / ROW_H) + base - OVER);
   const last = Math.min(nr, Math.ceil((top + vh) / ROW_H) + OVER);
   const rg = sel ? rangeOf(sel, nr, nc) : null;
   const active = sel && nr && nc ? { r: clamp(sel.ar, 0, nr - 1), c: clamp(sel.ac, 0, nc - 1) } : null;
+
+  // キーワード検索：一致するセルを強調し、前後へ移動する（serverSide のときは、いま読み込んでいる分が対象）
+  const qLower = view.query.trim().toLowerCase();
+  const found = useMemo(() => findCells(nr, nc, src.cell, view.query), [src, nr, nc, view.query]);
+  const [hitPos, setHitPos] = useState(-1);
+  const goHit = useCallback((i: number) => {
+    const h = found.hits[i]; if (!h) return;
+    setHitPos(i); setSel(cellSel(h[0], h[1])); want.current = { r: h[0], c: h[1], jumped: false };
+  }, [found]);
+  // 検索語や表が変わったら、最初の一致へ移る（入力欄のフォーカスは動かさない）
+  useEffect(() => { if (found.hits.length) goHit(0); else setHitPos(-1); }, [found, goHit]);
+  const stepHit = (d: number) => { const n = found.hits.length; if (n) goHit(((hitPos < 0 ? (d > 0 ? -1 : 0) : hitPos) + d + n) % n); };
+  const curHit = hitPos >= 0 ? found.hits[hitPos] : undefined;
+  const searchRef = useRef<HTMLInputElement>(null);
 
   const cellAt = useCallback((r: number, c: number) => src.cell(r, c), [src]);
   const copy = useCallback(async () => {
@@ -218,7 +263,8 @@ export default function DataGrid({ source: src, colHead, colName, colHint, rowLa
           const v = src.cell(r, c);
           const inSel = rowIn && inCol(c);
           const isAct = !!active && active.r === r && active.c === c;
-          const cls = (v == null ? 'nul' : '') + (inSel ? ' sel' : '') + (isAct ? ' act' : '');
+          const hit = qLower !== '' && v != null && v.toLowerCase().includes(qLower);
+          const cls = (v == null ? 'nul' : '') + (inSel ? ' sel' : '') + (isAct ? ' act' : '') + (hit ? (curHit && curHit[0] === r && curHit[1] === c ? ' hit hitc' : ' hit') : '');
           const s = v == null ? 'NULL' : v.length > CELL_MAX ? v.slice(0, CELL_MAX) + '…' : v;
           return <td key={c} data-r={r} data-ci={c + 1} className={cls || undefined} aria-selected={inSel || undefined} title={v != null && (v.length > 24 || /[\r\n]/.test(v)) ? v.slice(0, 400) : undefined}>{v == null ? s : withBreaks(s)}</td>;
         })}
@@ -230,9 +276,31 @@ export default function DataGrid({ source: src, colHead, colName, colHint, rowLa
 
   const aText = active ? src.cell(active.r, active.c) : null;
   const multi = !!rg && (rg.r1 > rg.r0 || rg.c1 > rg.c0);
-  const style = { '--rh': ROW_H + 'px', '--fh': base ? ROW_H + 'px' : '0px', '--rnw': (rz.widths?.[0] ?? 56) + 'px' } as CSSProperties;
+  const style = { '--rh': ROW_H + 'px', '--fh': base ? ROW_H + 'px' : '0px', '--fr': showFilters ? '40px' : '0px', '--rnw': (rz.widths?.[0] ?? 56) + 'px' } as CSSProperties;
   return (
-    <div className="dgrid-wrap" data-testid={testId}>
+    <div className="dgrid-wrap" data-testid={testId} onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && (e.key === 'f' || e.key === 'F')) { e.preventDefault(); searchRef.current?.focus(); searchRef.current?.select(); } }}>
+      <div className="dgrid-bar" role="search">
+        <input ref={searchRef} type="search" className="q" value={draft.query} placeholder={t('表の中を検索')} aria-label={t('表の中を検索')} data-testid="grid-q"
+          onChange={(e) => setDraft({ ...draft, query: e.target.value })}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') { e.preventDefault(); if (!e.nativeEvent.isComposing) stepHit(e.shiftKey ? -1 : 1); }
+            if (e.key === 'Escape') { commit({ ...draft, query: '' }); box.current?.focus({ preventScroll: true }); }
+          }} />
+        <button type="button" onClick={() => stepHit(-1)} disabled={!found.hits.length} aria-label={t('前の一致')} data-testid="grid-prev">↑</button>
+        <button type="button" onClick={() => stepHit(1)} disabled={!found.hits.length} aria-label={t('次の一致')} data-testid="grid-next">↓</button>
+        <span className="count" role="status" aria-live="polite" data-testid="grid-hits">
+          {qLower ? (found.hits.length ? (serverSide ? t('このページに {0} 件', found.hits.length.toLocaleString()) : t('{0} / {1} 件', (hitPos + 1).toLocaleString(), found.hits.length.toLocaleString() + (found.capped ? '+' : ''))) : t('見つかりません')) : ''}
+        </span>
+        <button type="button" aria-pressed={showFilters} onClick={() => setShowFilters((x) => !x)} data-testid="grid-filter-toggle">{t('列ごとの絞り込み')}</button>
+        <button type="button" onClick={() => { commit(emptyView(nc)); }} disabled={isPlainView(draft) && isPlainView(view)} data-testid="grid-reset">{t('並べ替え・絞り込みを解除')}</button>
+        {extra}
+      </div>
+      {(rowInfo || (ord && !serverSide) || scopeNote) && (
+        <p className="dgrid-info" data-testid="grid-rowinfo">
+          {rowInfo ?? (ord ? t('{0} 行 / 全 {1} 行', (src.nrows - base).toLocaleString(), (raw.nrows - base).toLocaleString()) : '')}
+          {scopeNote ? <span className="scope">{(rowInfo || ord ? ' · ' : '') + scopeNote}</span> : null}
+        </p>
+      )}
       <div className={'dgrid ' + (className ?? '')} ref={box} style={style} tabIndex={0} role="group" aria-label={ariaLabel}
         onKeyDown={onKeyDown}
         onScroll={(e) => setTop(Math.floor(e.currentTarget.scrollTop / ROW_H) * ROW_H)}>
@@ -241,8 +309,37 @@ export default function DataGrid({ source: src, colHead, colName, colHint, rowLa
           <thead onClick={onHeadClick}>
             <tr aria-rowindex={1}>
               <th className="rn corner" data-c="all" role="columnheader" title={t('すべて選択')} aria-label={t('すべて選択')}>#{rz.handle(0)}</th>
-              {cols.map((c) => <th key={c} data-c={c} role="columnheader" title={colName(c)} className={sel && (sel.mode === 'col' || sel.mode === 'all') && inCol(c) ? 'hl' : undefined}>{colHead(c)}{rz.handle(c + 1)}</th>)}
+              {cols.map((c) => {
+                const so = view.sort && view.sort.col === c ? view.sort.dir : null;
+                return (
+                  <th key={c} data-c={c} role="columnheader" title={colName(c)} aria-sort={so === 'asc' ? 'ascending' : so === 'desc' ? 'descending' : undefined}
+                    className={sel && (sel.mode === 'col' || sel.mode === 'all') && inCol(c) ? 'hl' : undefined}>
+                    <div className="hw">
+                      <div className="ht">{colHead(c)}</div>
+                      <button type="button" className={'sortbtn' + (so ? ' on' : '')} data-testid={`sort-${c}`} data-sort={so ?? 'none'}
+                        aria-label={so === 'asc' ? t('{0} を降順に並べ替え', colName(c)) : so === 'desc' ? t('{0} の並べ替えを解除', colName(c)) : t('{0} を昇順に並べ替え', colName(c))}
+                        title={so === 'asc' ? t('昇順（クリックで降順）') : so === 'desc' ? t('降順（クリックで解除）') : t('クリックで昇順に並べ替え')}
+                        onClick={(e) => { e.stopPropagation(); commit({ ...draft, sort: nextSort(view.sort, c) }); }}>
+                        {so === 'asc' ? '▲' : so === 'desc' ? '▼' : '↕'}
+                      </button>
+                    </div>
+                    {rz.handle(c + 1)}
+                  </th>
+                );
+              })}
             </tr>
+            {showFilters && (
+              <tr className="filters" aria-label={t('列ごとの絞り込み')}>
+                <th className="rn corner" aria-hidden="true" />
+                {cols.map((c) => (
+                  <th key={c}>
+                    <input value={draft.filters[c] ?? ''} placeholder={t('絞り込み')} aria-label={t('{0} を絞り込み', colName(c))} data-testid={`filter-${c}`}
+                      onChange={(e) => { const f = [...draft.filters]; f[c] = e.target.value; setDraft({ ...draft, filters: f }); }}
+                      onKeyDown={(e) => { if (e.key === 'Escape') { const f = [...draft.filters]; f[c] = ''; commit({ ...draft, filters: f }); } }} />
+                  </th>
+                ))}
+              </tr>
+            )}
             {base ? renderRow(0, true) : null}
           </thead>
           <tbody>

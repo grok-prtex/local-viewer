@@ -66,7 +66,7 @@ test.describe('CSV：セル選択とコピー', () => {
     await expect(page.getByTestId('grid-where')).toContainText('選択中：1 行 × 4 列');
     await page.keyboard.press('Control+c');
     expect((await clip(page)).startsWith('1\tボルトM6\t長い値のテスト')).toBe(true);
-    await g.locator('th[data-c="3"]').click();
+    await g.locator('th[data-c="3"] .ht').click();
     await expect(page.getByTestId('grid-where')).toContainText('選択中：4 行 × 1 列');
     await page.keyboard.press('Control+c');
     expect(await clip(page)).toBe('備考\n\nok\n');
@@ -208,5 +208,125 @@ test.describe('SQLite', () => {
     await expect(cell(g, 0, 0)).toHaveText('小さい値');
     await expect(page.getByTestId('grid-empty')).toHaveCount(0);
     expect(p).toEqual([]);
+  });
+});
+
+const col = (g: Locator, c: number, from: number, n: number) => Promise.all(Array.from({ length: n }, (_, i) => cell(g, from + i, c).innerText()));
+
+test.describe('並べ替え・絞り込み・検索', () => {
+  test('CSV：数値は数値順（BigInt も正確）・3 段階・絞り込み・検索で前後へ・解除', async ({ page, baseURL }) => {
+    const p = watch(page, baseURL!);
+    await open(page, 'table/sortable.csv');
+    const g = page.getByTestId('sheet');
+    await expect(cell(g, 1, 1)).toHaveText('ボルト');
+    // 数量：文字順なら 1,10,100,2,25 だが、数値順で 1,2,10,25,100。空欄は最後
+    await page.getByTestId('sort-2').click();
+    expect(await col(g, 2, 1, 6)).toEqual(['1', '2', '10', '25', '100', '']);
+    await expect(page.getByTestId('sort-2')).toHaveAttribute('data-sort', 'asc');
+    await page.getByTestId('sort-2').click();
+    expect(await col(g, 2, 1, 6)).toEqual(['100', '25', '10', '2', '1', '']); // 降順でも空欄は最後
+    // 見出しの行（1 行目の項目名）は並べ替えに混ざらず、先頭に固定されたまま
+    await expect(cell(g, 0, 1)).toHaveText('品名');
+    await page.screenshot({ path: `${SHOTS}/grid-sort-csv.png` });
+    await page.getByTestId('sort-2').click(); // 3 回目で元の順
+    expect(await col(g, 2, 1, 6)).toEqual(['10', '2', '100', '1', '', '25']);
+    await expect(page.getByTestId('sort-2')).toHaveAttribute('data-sort', 'none');
+    // 2^53 を超える整数：…992 と …993 を区別して並べる
+    await page.getByTestId('sort-3').click();
+    expect(await col(g, 3, 1, 6)).toEqual(['-9007199254740993', '9007199254740991', '9007199254740992', '9007199254740993', '9007199254740994', '9007199254740995']);
+    await page.getByTestId('sort-3').click();
+    expect((await col(g, 3, 1, 2))).toEqual(['9007199254740995', '9007199254740994']);
+    // 列ごとの絞り込み
+    await page.getByTestId('grid-filter-toggle').click();
+    await page.getByTestId('filter-2').fill('>=10');
+    await expect(page.getByTestId('grid-rowinfo')).toContainText('3 行 / 全 6 行');
+    expect(await col(g, 2, 1, 3)).toEqual(['100', '10', '25']); // 「大きい数」の降順のまま
+    await page.getByTestId('filter-3').fill('>9007199254740993');
+    await expect(page.getByTestId('grid-rowinfo')).toContainText('1 行 / 全 6 行');
+    await expect(cell(g, 1, 3)).toHaveText('9007199254740994');
+    await page.screenshot({ path: `${SHOTS}/grid-filter-csv.png` });
+    await page.getByTestId('grid-reset').click();
+    await expect(cell(g, 1, 1)).toHaveText('ボルト');
+    await expect(page.getByTestId('sort-3')).toHaveAttribute('data-sort', 'none');
+    // 検索：「ボルト」に一致するセルを強調し、前後へ移動（Bolt は大文字小文字を区別せず一致しない＝別語）
+    await page.getByTestId('grid-q').fill('ボルト');
+    await expect(page.getByTestId('grid-hits')).toHaveText('1 / 2 件');
+    await expect(g.locator('td.hit, td.hitc')).toHaveCount(2);
+    await expect(cell(g, 1, 1)).toHaveClass(/hitc/);
+    await page.screenshot({ path: `${SHOTS}/grid-search-hit-csv.png` });
+    await page.getByTestId('grid-next').click();
+    await expect(page.getByTestId('grid-hits')).toHaveText('2 / 2 件');
+    await expect(cell(g, 3, 4)).toHaveClass(/hitc/);
+    await page.getByTestId('grid-next').click(); // 最後の次は最初へ
+    await expect(page.getByTestId('grid-hits')).toHaveText('1 / 2 件');
+    await page.getByTestId('grid-prev').click();
+    await expect(page.getByTestId('grid-hits')).toHaveText('2 / 2 件');
+    await page.getByTestId('grid-q').fill('bolt');
+    await expect(page.getByTestId('grid-hits')).toHaveText('1 / 1 件'); // 英字は大文字小文字を区別しない
+    await page.getByTestId('grid-q').fill('ないことば');
+    await expect(page.getByTestId('grid-hits')).toHaveText('見つかりません');
+    await page.screenshot({ path: `${SHOTS}/grid-search-csv.png` });
+    expect(p).toEqual([]);
+  });
+
+  test('SQLite：1,200 行を 3 ページに分けても、並べ替え・絞り込み・検索は全体が対象（SQL 側）', async ({ page, baseURL }) => {
+    const p = watch(page, baseURL!);
+    await open(page, 'table/sortable.sqlite');
+    const g = page.getByTestId('sql-grid');
+    await expect(cell(g, 0, 0)).toHaveText('1');
+    const info = page.getByTestId('sql-pager');
+    await expect(info).toContainText('1–500 / 1200');
+    // 数量の降順：1 ページ目の先頭は全体の最大（999）。見えているページだけの並べ替えなら 999 にはならない
+    await page.getByTestId('sort-2').click(); // 昇順：全体の最小（0）は 1000 行目にある
+    await expect(cell(g, 0, 2)).toHaveText('0');
+    await expect(cell(g, 0, 0)).toHaveText('1000');
+    await page.getByTestId('sort-2').click(); // 降順
+    await expect(cell(g, 0, 2)).toHaveText('999');
+    await expect(cell(g, 0, 0)).toHaveText('27');
+    await expect(cell(g, 1, 0)).toHaveText('1027'); // 同じ値は rowid 順
+    // 2 ページ目へ行っても続きの順（重複も欠落もない）
+    const first = await col(g, 2, 0, 5);
+    await page.getByRole('button', { name: '次へ' }).click();
+    await expect(info).toContainText('501–1000 / 1200');
+    await expect.poll(async () => Number(await cell(g, 0, 2).innerText())).toBeLessThanOrEqual(998); // 1 ページ目の続き（大きい順）
+    await expect.poll(async () => (await col(g, 2, 0, 5)).join()).not.toBe(first.join());
+    await page.getByRole('button', { name: '前へ' }).click();
+    await expect.poll(async () => (await col(g, 2, 0, 5)).join()).toBe(first.join());
+    // 大きい整数：昇順の先頭は最小、降順の先頭は最大（丸めず比較）
+    await page.getByTestId('sort-3').click();
+    await expect(cell(g, 0, 3)).toHaveText('9007199254740900');
+    await page.getByTestId('sort-3').click();
+    await expect(cell(g, 0, 3)).toHaveText('9007199254741199');
+    await page.getByTestId('sort-3').click();
+    await expect(cell(g, 0, 0)).toHaveText('1'); // 解除で元の順
+    // 絞り込み：全体から探し、件数は全体の数で出る。「%」は記号として探す
+    await page.getByTestId('grid-filter-toggle').click();
+    await page.getByTestId('filter-1').fill('%');
+    await expect(page.getByTestId('grid-rowinfo')).toContainText('12 行 / 全 1,200 行');
+    await expect(cell(g, 0, 1)).toHaveText('M6%ボルト100');
+    await page.getByTestId('filter-1').fill('');
+    await page.getByTestId('filter-3').fill('>=9007199254741190');
+    await expect(page.getByTestId('grid-rowinfo')).toContainText('行 / 全 1,200 行');
+    await page.getByTestId('filter-2').fill('>990');
+    await page.screenshot({ path: `${SHOTS}/grid-filter-sqlite.png` });
+    await page.getByTestId('grid-reset').click();
+    // 全体検索（別のページにしかない語でも見つかる）
+    await page.getByTestId('grid-q').fill('部品-1190');
+    await expect(page.getByTestId('grid-rowinfo')).toContainText('1 行 / 全 1,200 行');
+    await expect(cell(g, 0, 1)).toHaveText('部品-1190');
+    await expect(page.getByTestId('grid-hits')).toContainText('このページに');
+    await page.screenshot({ path: `${SHOTS}/grid-search-sqlite.png` });
+    await page.getByTestId('grid-q').fill('');
+    await expect(info).toContainText('1–500 / 1200');
+    expect(p).toEqual([]);
+  });
+
+  test('Parquet：対象がページ内であることを表示する', async ({ page, baseURL }) => {
+    await open(page, 'newfmt/alltypes_plain.parquet');
+    const g = page.getByTestId('sheet');
+    await expect(page.getByTestId('grid-rowinfo')).toContainText('このページ（8 行）の中だけ');
+    await page.getByTestId('sort-0').click();
+    expect(await col(g, 0, 0, 8)).toEqual(['0', '1', '2', '3', '4', '5', '6', '7']);
+    await page.screenshot({ path: `${SHOTS}/grid-parquet-scope.png` });
   });
 });

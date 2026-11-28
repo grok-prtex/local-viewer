@@ -18,6 +18,7 @@ const ImageViewer = lazy(() => import('./viewers/ImageViewer'));
 const MediaViewer = lazy(() => import('./viewers/MediaViewer'));
 const TextViewer = lazy(() => import('./viewers/TextViewer'));
 const SqlViewer = lazy(() => import('./viewers/SqlViewer'));
+const SqlDumpViewer = lazy(() => import('./viewers/SqlDumpViewer'));
 const JoblibViewer = lazy(() => import('./viewers/JoblibViewer'));
 const AccessViewer = lazy(() => import('./viewers/AccessViewer'));
 const NotebookViewer = lazy(() => import('./viewers/NotebookViewer'));
@@ -256,6 +257,7 @@ function Viewer({ o, openChild, canOpen, canOpenName }: { o: Opened; openChild: 
     case 'text': return <TextViewer file={file} />;
     case 'ipynb': return <NotebookViewer file={file} />;
     case 'sqlite': return <SqlViewer file={file} />;
+    case 'sqldump': return <SqlDumpViewer file={file} />;
     case 'joblib': return <JoblibViewer file={file} />;
     case 'access': return <AccessViewer file={file} />;
     case 'zip': return <ZipViewer file={file} onOpen={openChild} canOpenName={canOpenName} />;

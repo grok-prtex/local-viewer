@@ -66,6 +66,7 @@ export default function ParquetViewer({ file }: { file: File }) {
       <DataGrid source={source!} loading={!rows} resetKey={meta} testId="sheet" className="pq"
         colHead={(c) => <><span className="pq-name">{meta.cols[c].name}</span><span className="pq-type mono">{meta.cols[c].type}</span></>}
         colName={(c) => meta.cols[c].name} colHint={(c) => meta.cols[c].type.length * 0.8}
+        scopeNote={t('並べ替え・絞り込み・検索は、表示中のこのページ（{0} 行）の中だけが対象です。', Math.min(PAGE, meta.rows - start).toLocaleString())}
         rowLabel={(r) => (start + r + 1).toLocaleString()} emptyText={t('0 件です')} />
       {pages > 1 && pager}
       <p className="hint">{t('Parquet は値のみの表示です。列名の下に型を表示しています。')}</p>

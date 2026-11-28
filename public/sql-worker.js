@@ -1,4 +1,4 @@
-/* SQLite をブラウザ内（WASM）で開きます。書き込みはしません。 */
+/* SQLite をブラウザ内（WASM）で開きます。書き込みはしません。開いたデータベースは Worker の中に持ち続け、問い合わせのたびにコピーしません。 */
 importScripts('/vendor/sqljs/sql-wasm.js');
 let SQL = null;
 async function init() {
@@ -30,26 +30,46 @@ function run(db, sql) {
   }
   return { result, truncated };
 }
+let db = null;
+/**
+ * メッセージ：{ id, op: 'open', buffer } で開く（.sql は { id, op: 'import', file }）。{ id, op: 'query', sql, user } で問い合わせます（user: 利用者が書いた SQL は読み取り専用だけ許可）。
+ * 返事は { id, ok, ... }。
+ */
 self.onmessage = async (e) => {
+  const d = e.data, id = d.id;
+  const reply = (m, transfer) => self.postMessage(Object.assign({ id }, m), transfer || []);
   try {
-    if (e.data.warm) { await init(); return; }
+    if (d.warm) { await init(); return; }
     const S = await init();
-    const db = new S.Database(new Uint8Array(e.data.buffer));
-    if (e.data.sql != null) {
-      if (!isReadonly(e.data.sql)) { self.postMessage({ ok: false, error: 'readonly' }); db.close(); return; }
-      const r = run(db, e.data.sql);
-      self.postMessage({ ok: true, result: r.result, truncated: r.truncated }); db.close(); return;
+    if (d.op === 'close') { if (db) db.close(); db = null; reply({ ok: true }); return; }
+    if (d.op === 'open' || d.op === 'import') {
+      if (db) db.close();
+      let report = null;
+      if (d.op === 'import') {
+        // .sql（SQL ダンプ）：文に分けて 1 文ずつ取り込み、読めなかった文は理由つきで数える
+        importScripts('/sql-dump.js');
+        const r = await self.SqlDump.importFile(S, d.file, { progress: (p) => self.postMessage({ id, progress: p }) });
+        db = r.db; report = r.report;
+      } else db = new S.Database(new Uint8Array(d.buffer));
+      const tables = db.exec("SELECT name, type FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY type, name");
+      const list = (tables[0]?.values || []).map(([name, type]) => ({ name, type }));
+      const schemas = {}, counts = {}, rowid = {};
+      for (const t of list) {
+        try { schemas[t.name] = (db.exec('PRAGMA table_info(' + JSON.stringify(t.name) + ')')[0]?.values) || []; } catch { schemas[t.name] = []; }
+        // 各テーブルの行数と、rowid があるか（並べ替えで同じ値の行の順を安定させるため）
+        try { counts[t.name] = db.exec('SELECT COUNT(*) FROM ' + JSON.stringify(t.name))[0].values[0][0]; } catch { counts[t.name] = null; }
+        try { db.exec('SELECT rowid FROM ' + JSON.stringify(t.name) + ' LIMIT 0'); rowid[t.name] = t.type === 'table'; } catch { rowid[t.name] = false; }
+      }
+      reply({ ok: true, tables: list, schemas, counts, rowid, report });
+      return;
     }
-    const tables = db.exec("SELECT name, type FROM sqlite_master WHERE type IN ('table','view') AND name NOT LIKE 'sqlite_%' ORDER BY type, name");
-    const list = (tables[0]?.values || []).map(([name, type]) => ({ name, type }));
-    const schemas = {};
-    for (const t of list) {
-      try { schemas[t.name] = (db.exec('PRAGMA table_info(' + JSON.stringify(t.name) + ')')[0]?.values) || []; } catch { schemas[t.name] = []; }
+    if (d.op === 'query') {
+      if (!db) throw new Error('not opened');
+      if (d.user && !isReadonly(d.sql)) { reply({ ok: false, error: 'readonly' }); return; }
+      const r = run(db, d.sql);
+      reply({ ok: true, result: r.result, truncated: r.truncated });
+      return;
     }
-    // 各テーブルの行数だけを先に取ります
-    const counts = {};
-    for (const t of list) { try { counts[t.name] = db.exec('SELECT COUNT(*) FROM ' + JSON.stringify(t.name))[0].values[0][0]; } catch { counts[t.name] = null; } }
-    self.postMessage({ ok: true, tables: list, schemas, counts });
-    db.close();
-  } catch (err) { self.postMessage({ ok: false, error: String(err) }); }
+    throw new Error('unknown op');
+  } catch (err) { reply({ ok: false, error: String(err) }); }
 };

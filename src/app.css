@@ -415,7 +415,7 @@ th:has(> .col-rs) { padding-right: 26px; }
 /* ── 表（DataGrid：CSV・TSV・SQLite・Parquet・Access 共通） ── */
 .dgrid-wrap { min-width: 0; }
 .dgrid { --hh: 38px; position: relative; overflow: auto; max-height: min(62vh, 760px); max-width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); color: var(--ink);
-  user-select: none; -webkit-user-select: none; scroll-padding-top: calc(var(--hh) + var(--fh, 0px)); scroll-padding-left: var(--rnw, 56px); }
+  user-select: none; -webkit-user-select: none; scroll-padding-top: calc(var(--hh) + var(--fr, 0px) + var(--fh, 0px)); scroll-padding-left: var(--rnw, 56px); }
 .dgrid:focus-visible { outline: none; box-shadow: var(--focus-ring); border-color: var(--focus); }
 .dgrid table { border-collapse: separate; border-spacing: 0; table-layout: fixed; font-family: var(--font-sans); font-size: var(--fs-body); }
 .dgrid.dbgrid table { font-family: var(--font-mono); font-size: 13px; }
@@ -447,10 +447,55 @@ th:has(> .col-rs) { padding-right: 26px; }
 .dgrid-full.nul { color: var(--ink-3); font-style: italic; }
 .dgrid td .nl { color: var(--signal-ink); opacity: .75; font-size: .85em; margin: 0 2px; font-family: var(--font-sans); }
 /* 1 行目（項目名）を見出しの下に固定 */
-.dgrid thead tr.frozen td { position: sticky; top: var(--hh); z-index: 2; height: var(--rh, 28px); line-height: calc(var(--rh, 28px) - 1px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--signal-wash); color: var(--ink); font-weight: var(--w-semibold); border-bottom: 2px solid var(--line-2); cursor: cell; }
+.dgrid thead tr.frozen td { position: sticky; top: calc(var(--hh) + var(--fr, 0px)); z-index: 2; height: var(--rh, 28px); line-height: calc(var(--rh, 28px) - 1px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--signal-wash); color: var(--ink); font-weight: var(--w-semibold); border-bottom: 2px solid var(--line-2); cursor: cell; }
 .dgrid thead tr.frozen td.rn { left: 0; z-index: 3; background: var(--paper-2); font-weight: 400; }
 .dgrid thead tr.frozen td.sel { background: var(--signal-line); }
 .dgrid thead tr.frozen td.act { box-shadow: inset 0 0 0 2px var(--signal); }
 .dgrid thead tr.frozen td.rn.hl { background: var(--signal-wash); color: var(--signal-ink); }
 .dgrid-opts { display: flex; align-items: center; gap: var(--sp-3); margin: 0 0 var(--sp-2); font-size: var(--fs-sm); color: var(--ink-2); }
 .dgrid-opts label { display: inline-flex; align-items: center; gap: var(--sp-2); cursor: pointer; }
+
+/* 並べ替え・絞り込み・検索 */
+.dgrid-bar { display: flex; align-items: center; gap: var(--sp-2); flex-wrap: wrap; margin: 0 0 var(--sp-2); font-size: var(--fs-sm); color: var(--ink-2); }
+.dgrid-bar .q { flex: 1 1 220px; min-width: 160px; max-width: 360px; font: inherit; color: var(--ink); background: var(--surface); padding: 6px 12px; border: 1px solid var(--line-2); border-radius: var(--r-md); }
+.dgrid-bar .q:focus-visible { outline: none; box-shadow: var(--focus-ring); border-color: var(--focus); }
+.dgrid-bar button { min-height: 32px; padding: 4px 12px; }
+.dgrid-bar button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+.dgrid-bar .count { min-width: 5em; color: var(--ink-2); }
+.dgrid-info { margin: 0 0 var(--sp-2); font-size: var(--fs-xs); color: var(--ink-2); }
+.dgrid-info .scope { color: var(--ink-3); }
+.dgrid thead .hw { display: flex; align-items: center; gap: var(--sp-1); min-width: 0; }
+.dgrid thead .ht { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dgrid thead .sortbtn { all: unset; box-sizing: border-box; flex: none; width: 24px; height: 24px; display: inline-grid; place-items: center; border-radius: 6px; font-size: 11px; line-height: 1; color: var(--ink-3); cursor: pointer; opacity: .55; }
+.dgrid thead th:hover .sortbtn, .dgrid thead .sortbtn:focus-visible, .dgrid thead .sortbtn.on { opacity: 1; }
+.dgrid thead .sortbtn.on { color: var(--signal-ink); background: var(--signal-wash); }
+.dgrid thead .sortbtn:hover { background: var(--line); }
+.dgrid thead .sortbtn:focus-visible { box-shadow: var(--focus-ring); }
+@media (pointer: coarse) { .dgrid thead .sortbtn { width: 32px; height: 32px; opacity: 1; } }
+.dgrid thead tr.filters th { position: sticky; top: var(--hh); z-index: 2; height: 40px; padding: 4px 6px; background: var(--paper-2); cursor: default; font-weight: 400; }
+.dgrid thead tr.filters th.rn { left: 0; z-index: 3; }
+.dgrid thead tr.filters input { width: 100%; min-width: 0; box-sizing: border-box; height: 30px; font: inherit; font-size: var(--fs-sm); color: var(--ink); background: var(--surface); padding: 0 8px; border: 1px solid var(--line-2); border-radius: 6px; }
+.dgrid thead tr.filters input:focus-visible { outline: none; box-shadow: var(--focus-ring); border-color: var(--focus); }
+.dgrid tbody tr td.hit, .dgrid thead tr.frozen td.hit { background: var(--warn-wash); box-shadow: inset 0 0 0 1px var(--warn-line); }
+.dgrid tbody tr td.hitc, .dgrid thead tr.frozen td.hitc { background: var(--warn-line); box-shadow: inset 0 0 0 2px var(--warn); }
+.dgrid tbody tr td.act.hit, .dgrid tbody tr td.act.hitc { box-shadow: inset 0 0 0 2px var(--signal); }
+.dgrid thead tr.filters th:hover { background: var(--paper-2); }
+.dgrid-opt { display: inline-flex; align-items: center; gap: var(--sp-2); cursor: pointer; margin-left: auto; }
+.dgrid thead th:has(> .col-rs) { padding-right: 28px; }
+
+/* SQL ダンプ（.sql） */
+.dump-head { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; margin-bottom: var(--sp-3); }
+.dump-head .tabs { margin: 0; }
+.dump-tabs button { padding: 6px 16px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line-2); color: var(--ink-2); font: inherit; cursor: pointer; }
+.dump-tabs button.on { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.dump-tabs button:focus-visible { outline: none; box-shadow: var(--focus-ring); }
+.dump-report { margin: 0 0 var(--sp-3); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line); border-left: 3px solid var(--info-line); border-radius: var(--r-md); background: var(--info-wash); font-size: var(--fs-sm); }
+.dump-report.warn { border-left-color: var(--warn); background: var(--warn-wash); }
+.dump-report p { margin: 0 0 var(--sp-1); }
+.dump-sum strong { color: var(--ink); }
+.dump-stop { color: var(--ink); font-weight: var(--w-semibold); }
+.dump-details summary { cursor: pointer; margin: var(--sp-1) 0; }
+.dump-details ul { margin: var(--sp-2) 0; padding: 0; list-style: none; display: grid; gap: var(--sp-2); }
+.dump-details li { padding: var(--sp-2) var(--sp-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
+.dump-details .why { color: var(--ink-2); margin-top: 2px; }
+.dump-details .msg { color: var(--ink-3); font-size: var(--fs-xs); margin-top: 2px; overflow-wrap: anywhere; }
