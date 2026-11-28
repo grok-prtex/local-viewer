@@ -40,6 +40,7 @@ function sourceOf(tb: Table): GridSource {
 export default function SheetViewer({ file, tsv }: { file: File; csv?: boolean; tsv?: boolean }) {
   const [table, setTable] = useState<Table | null>(null);
   const [err, setErr] = useState('');
+  const [freeze, setFreeze] = useState(true);
   const [prog, setProg] = useState<ProgressState>({ stage: '読み込み中', pct: 0, stages: ['読み込み中', '解析中'] });
 
   useEffect(() => {
@@ -61,7 +62,10 @@ export default function SheetViewer({ file, tsv }: { file: File; csv?: boolean; 
   if (!source) return <Progress p={prog} />;
   return (
     <div>
-      <DataGrid source={source} colHead={colName} colName={colName} resetKey={file} testId="sheet" emptyText={t('データがありません')} />
+      <div className="dgrid-opts">
+        <label><input type="checkbox" checked={freeze} onChange={(e) => setFreeze(e.target.checked)} data-testid="freeze-first" />{t('1 行目を見出しとして固定')}</label>
+      </div>
+      <DataGrid source={source} freezeFirstRow={freeze} colHead={colName} colName={colName} resetKey={file} testId="sheet" emptyText={t('データがありません')} />
       <p className="hint">{tsv ? t('TSV は値のみの表示です。') : t('CSV は値のみの表示です。')}</p>
     </div>
   );

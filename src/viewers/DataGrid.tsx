@@ -39,6 +39,8 @@ interface Props {
   /** 変わると列幅をやり直す（別のテーブルを開いたときなど） */
   resetKey: unknown;
   testId: string;
+  /** 1 行目（項目名）を見出しの下に固定する（CSV・TSV 用）。行番号・選択は 1 行目も含めたまま */
+  freezeFirstRow?: boolean;
   /** 0 行のときに、列名の下へ出す文言 */
   emptyText?: string;
   loading?: boolean;
@@ -54,7 +56,7 @@ const withBreaks = (s: string): ReactNode => {
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const strLen = (x: string) => { let k = 0; for (const ch of x.slice(0, 80)) k += ch.charCodeAt(0) > 0x2e80 ? 1.9 : 1; return k; };
 
-export default function DataGrid({ source: src, colHead, colName, colHint, rowLabel, resetKey, testId, emptyText, loading, className }: Props) {
+export default function DataGrid({ source: src, colHead, colName, colHint, rowLabel, resetKey, testId, emptyText, loading, className, freezeFirstRow }: Props) {
   const nc = src.ncols;
   const nr = Math.min(src.nrows, MAX_ROWS);
   const lab = rowLabel ?? ((r: number) => (r + 1).toLocaleString());
@@ -98,11 +100,12 @@ export default function DataGrid({ source: src, colHead, colName, colHint, rowLa
     const w = want.current, el = box.current; if (!w || !el) return;
     const td = el.querySelector<HTMLElement>(`td[data-r="${w.r}"][data-ci="${w.c + 1}"]`);
     if (td) { td.scrollIntoView({ block: 'nearest', inline: 'nearest' }); want.current = null; }
-    else if (!w.jumped) { w.jumped = true; el.scrollTop = Math.max(0, w.r * ROW_H - el.clientHeight / 2); }
+    else if (!w.jumped) { w.jumped = true; el.scrollTop = Math.max(0, (w.r - (freezeFirstRow ? 1 : 0)) * ROW_H - el.clientHeight / 2); }
   });
   useEffect(() => { if (!note) return; const id = setTimeout(() => setNote(''), 2500); return () => clearTimeout(id); }, [note]);
 
-  const first = Math.max(0, Math.floor(top / ROW_H) - OVER);
+  const base = freezeFirstRow && nr > 0 ? 1 : 0; // 固定した 1 行目は thead に置く
+  const first = Math.max(base, Math.floor(top / ROW_H) + base - OVER);
   const last = Math.min(nr, Math.ceil((top + vh) / ROW_H) + OVER);
   const rg = sel ? rangeOf(sel, nr, nc) : null;
   const active = sel && nr && nc ? { r: clamp(sel.ar, 0, nr - 1), c: clamp(sel.ac, 0, nc - 1) } : null;
@@ -145,7 +148,9 @@ export default function DataGrid({ source: src, colHead, colName, colHint, rowLa
     const b = el.getBoundingClientRect();
     const th = el.querySelector('thead th')?.getBoundingClientRect();
     const px = clamp(x, b.left + (th?.width ?? 48) + 2, b.right - 20), py = clamp(y, b.top + headH() + 2, b.bottom - 20);
-    const td = document.elementFromPoint(px, py)?.closest<HTMLElement>('td[data-r]');
+    // 固定した 1 行目の上にいるときは、その行のセル
+    const fz = document.elementFromPoint(px, clamp(y, b.top, b.bottom))?.closest<HTMLElement>('thead td[data-r]');
+    const td = fz ?? document.elementFromPoint(px, py)?.closest<HTMLElement>('td[data-r]');
     return td ? { r: Number(td.dataset.r), c: Number(td.dataset.ci) - 1 } : null;
   };
 
@@ -182,13 +187,13 @@ export default function DataGrid({ source: src, colHead, colName, colHint, rowLa
     });
     if (drag) startDrag(drag, rowHead ? 'row' : 'cell');
   };
-  const onBodyPointerDown = (e: React.PointerEvent<HTMLTableSectionElement>) => {
+  const onBodyPointerDown = (e: React.PointerEvent<HTMLTableElement>) => {
     downType.current = e.pointerType;
     if (e.pointerType === 'touch' || e.button !== 0) return; // タッチはスクロールと区別するため click で選ぶ
     const td = (e.target as HTMLElement).closest<HTMLElement>('td[data-r]'); if (!td) return;
     pick(td, e.shiftKey, e);
   };
-  const onBodyClick = (e: React.MouseEvent<HTMLTableSectionElement>) => {
+  const onBodyClick = (e: React.MouseEvent<HTMLTableElement>) => {
     if (downType.current !== 'touch') return;
     const td = (e.target as HTMLElement).closest<HTMLElement>('td[data-r]'); if (td) pick(td, false);
   };
@@ -204,11 +209,10 @@ export default function DataGrid({ source: src, colHead, colName, colHint, rowLa
   const cols = Array.from({ length: nc }, (_, c) => c);
   const inCol = (c: number) => !!rg && c >= rg.c0 && c <= rg.c1;
   const inRow = (r: number) => !!rg && r >= rg.r0 && r <= rg.r1;
-  const rows: ReactNode[] = [];
-  for (let r = first; r < last; r++) {
+  const renderRow = (r: number, frozen?: boolean) => {
     const rowIn = inRow(r);
-    rows.push(
-      <tr key={r} aria-rowindex={r + 2} className={r % 2 ? 'odd' : undefined}>
+    return (
+      <tr key={r} aria-rowindex={r + 2} className={frozen ? 'frozen' : r % 2 ? 'odd' : undefined}>
         <td className={'rn' + (rowIn && (sel!.mode === 'row' || sel!.mode === 'all') ? ' hl' : '')} data-r={r} data-ci={0} role="rowheader">{lab(r)}</td>
         {cols.map((c) => {
           const v = src.cell(r, c);
@@ -218,28 +222,31 @@ export default function DataGrid({ source: src, colHead, colName, colHint, rowLa
           const s = v == null ? 'NULL' : v.length > CELL_MAX ? v.slice(0, CELL_MAX) + '…' : v;
           return <td key={c} data-r={r} data-ci={c + 1} className={cls || undefined} aria-selected={inSel || undefined} title={v != null && (v.length > 24 || /[\r\n]/.test(v)) ? v.slice(0, 400) : undefined}>{v == null ? s : withBreaks(s)}</td>;
         })}
-      </tr>,
+      </tr>
     );
-  }
+  };
+  const rows: ReactNode[] = [];
+  for (let r = first; r < last; r++) rows.push(renderRow(r));
 
   const aText = active ? src.cell(active.r, active.c) : null;
   const multi = !!rg && (rg.r1 > rg.r0 || rg.c1 > rg.c0);
-  const style = { '--rh': ROW_H + 'px', '--rnw': (rz.widths?.[0] ?? 56) + 'px' } as CSSProperties;
+  const style = { '--rh': ROW_H + 'px', '--fh': base ? ROW_H + 'px' : '0px', '--rnw': (rz.widths?.[0] ?? 56) + 'px' } as CSSProperties;
   return (
     <div className="dgrid-wrap" data-testid={testId}>
       <div className={'dgrid ' + (className ?? '')} ref={box} style={style} tabIndex={0} role="group" aria-label={ariaLabel}
         onKeyDown={onKeyDown}
         onScroll={(e) => setTop(Math.floor(e.currentTarget.scrollTop / ROW_H) * ROW_H)}>
-        <table ref={rz.table} style={rz.tableStyle} className="sized" role="grid" aria-rowcount={nr + 1} aria-colcount={nc + 1} aria-multiselectable="true">
+        <table ref={rz.table} style={rz.tableStyle} className="sized" onPointerDown={onBodyPointerDown} onClick={onBodyClick} role="grid" aria-rowcount={nr + 1} aria-colcount={nc + 1} aria-multiselectable="true">
           {rz.colgroup}
           <thead onClick={onHeadClick}>
             <tr aria-rowindex={1}>
               <th className="rn corner" data-c="all" role="columnheader" title={t('すべて選択')} aria-label={t('すべて選択')}>#{rz.handle(0)}</th>
               {cols.map((c) => <th key={c} data-c={c} role="columnheader" title={colName(c)} className={sel && (sel.mode === 'col' || sel.mode === 'all') && inCol(c) ? 'hl' : undefined}>{colHead(c)}{rz.handle(c + 1)}</th>)}
             </tr>
+            {base ? renderRow(0, true) : null}
           </thead>
-          <tbody onPointerDown={onBodyPointerDown} onClick={onBodyClick}>
-            {first > 0 && <tr aria-hidden="true" style={{ height: first * ROW_H }}><td className="pad" colSpan={nc + 1} /></tr>}
+          <tbody>
+            {first > base && <tr aria-hidden="true" style={{ height: (first - base) * ROW_H }}><td className="pad" colSpan={nc + 1} /></tr>}
             {rows}
             {last < nr && <tr aria-hidden="true" style={{ height: (nr - last) * ROW_H }}><td className="pad" colSpan={nc + 1} /></tr>}
           </tbody>

@@ -354,6 +354,7 @@ export const EN: Record<string, string> = {
   "調整レイヤー": "Adjustment layer",
   "スマートオブジェクト": "Smart object",
   "0 件です": "No rows",
+  "1 行目を見出しとして固定": "Keep row 1 pinned as the header",
   "クエリ・フォーム・レポート・マクロは表示しません。": "Queries, forms, reports and macros are not shown.",
   "コピーしました（{0} 行 × {1} 列）": "Copied ({0} rows × {1} columns)",
   "表（セルを選んで Ctrl+C でコピー）": "Table (select cells, then press Ctrl+C to copy)",

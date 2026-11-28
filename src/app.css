@@ -415,7 +415,7 @@ th:has(> .col-rs) { padding-right: 26px; }
 /* ── 表（DataGrid：CSV・TSV・SQLite・Parquet・Access 共通） ── */
 .dgrid-wrap { min-width: 0; }
 .dgrid { --hh: 38px; position: relative; overflow: auto; max-height: min(62vh, 760px); max-width: 100%; min-width: 0; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); color: var(--ink);
-  user-select: none; -webkit-user-select: none; scroll-padding-top: var(--hh); scroll-padding-left: var(--rnw, 56px); }
+  user-select: none; -webkit-user-select: none; scroll-padding-top: calc(var(--hh) + var(--fh, 0px)); scroll-padding-left: var(--rnw, 56px); }
 .dgrid:focus-visible { outline: none; box-shadow: var(--focus-ring); border-color: var(--focus); }
 .dgrid table { border-collapse: separate; border-spacing: 0; table-layout: fixed; font-family: var(--font-sans); font-size: var(--fs-body); }
 .dgrid.dbgrid table { font-family: var(--font-mono); font-size: 13px; }
@@ -446,3 +446,11 @@ th:has(> .col-rs) { padding-right: 26px; }
 .dgrid-full:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 .dgrid-full.nul { color: var(--ink-3); font-style: italic; }
 .dgrid td .nl { color: var(--signal-ink); opacity: .75; font-size: .85em; margin: 0 2px; font-family: var(--font-sans); }
+/* 1 行目（項目名）を見出しの下に固定 */
+.dgrid thead tr.frozen td { position: sticky; top: var(--hh); z-index: 2; height: var(--rh, 28px); line-height: calc(var(--rh, 28px) - 1px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: var(--signal-wash); color: var(--ink); font-weight: var(--w-semibold); border-bottom: 2px solid var(--line-2); cursor: cell; }
+.dgrid thead tr.frozen td.rn { left: 0; z-index: 3; background: var(--paper-2); font-weight: 400; }
+.dgrid thead tr.frozen td.sel { background: var(--signal-line); }
+.dgrid thead tr.frozen td.act { box-shadow: inset 0 0 0 2px var(--signal); }
+.dgrid thead tr.frozen td.rn.hl { background: var(--signal-wash); color: var(--signal-ink); }
+.dgrid-opts { display: flex; align-items: center; gap: var(--sp-3); margin: 0 0 var(--sp-2); font-size: var(--fs-sm); color: var(--ink-2); }
+.dgrid-opts label { display: inline-flex; align-items: center; gap: var(--sp-2); cursor: pointer; }

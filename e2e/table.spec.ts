@@ -107,6 +107,16 @@ test.describe('CSV：セル選択とコピー', () => {
     const hb = (await g.locator('thead th').nth(1).boundingBox())!, bb = (await box.boundingBox())!;
     expect(Math.abs(hb.y - bb.y)).toBeLessThan(3); // スクロールしても見出しは上端
     expect(await g.locator('tbody tr').count()).toBeLessThan(80);
+    // 1 行目（項目名）も見出しの下に固定され、スクロールしても消えない（長い CSV でも項目名が分かる）
+    const f0 = (await cell(g, 0, 1).boundingBox())!;
+    expect(Math.abs(f0.y - (hb.y + hb.height))).toBeLessThan(3);
+    await expect(cell(g, 0, 1)).toHaveText('名称');
+    await expect(cell(g, 0, 1)).toBeInViewport();
+    // 固定をやめると、1 行目は通常の行としてスクロールで見えなくなる
+    await page.getByTestId('freeze-first').uncheck();
+    await expect(cell(g, 0, 1)).toHaveCount(0);
+    await page.getByTestId('freeze-first').check();
+    await expect(cell(g, 0, 1)).toHaveText('名称');
     // 行番号の列は横スクロールしても左端
     await box.evaluate((e) => { e.scrollLeft = 40; });
     const rn = (await g.locator('td.rn').first().boundingBox())!;
