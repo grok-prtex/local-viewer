@@ -481,7 +481,7 @@ th:has(> .col-rs) { padding-right: 26px; }
 .dgrid tbody tr td.act.hit, .dgrid tbody tr td.act.hitc { box-shadow: inset 0 0 0 2px var(--signal); }
 .dgrid thead tr.filters th:hover { background: var(--paper-2); }
 .dgrid-opt { display: inline-flex; align-items: center; gap: var(--sp-2); cursor: pointer; margin-left: auto; }
-.dgrid thead th:has(> .col-rs) { padding-right: 28px; }
+.dgrid thead th:has(> .col-rs) { padding-left: 8px; padding-right: 24px; }
 
 /* SQL ダンプ（.sql） */
 .dump-head { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; margin-bottom: var(--sp-3); }

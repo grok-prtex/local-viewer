@@ -103,7 +103,7 @@ export default function DataGrid({ source: raw, serverSide, onViewChange, rowInf
     const w = Array.from({ length: nc }, (_, c) => {
       let m = Math.max(strLen(colName(c)) + 3, colHint?.(c) ?? 0); // +3：並べ替えボタンの分
       for (const r of sample) { const v = raw.cell(r, c); m = Math.max(m, v == null ? 4 : strLen(v)); }
-      return clamp(Math.ceil(m * 8.8 + 32), 76, 320);
+      return clamp(Math.ceil(m * 8.8 + 32), 84, 320);
     });
     return [rnW, ...w];
     // eslint-disable-next-line react-hooks/exhaustive-deps
