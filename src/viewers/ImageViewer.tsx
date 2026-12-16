@@ -5,6 +5,7 @@ import { ErrorBox } from '../ui';
 import { Progress } from '../progress';
 import { attachZoomGestures } from '../gesture';
 import { t } from '../i18n';
+import type { FileNav } from '../nav';
 
 interface Page { url: string; w: number; h: number; label?: string; }
 
@@ -76,13 +77,16 @@ async function decode(file: File, sub: ImageSub): Promise<{ pages: Page[]; note?
   throw new Error('unsupported');
 }
 
-export default function ImageViewer({ file }: { file: File }) {
+export default function ImageViewer({ file, nav, onNavigate }: { file: File; nav?: FileNav; onNavigate?: (index: number) => void }) {
   const [res, setRes] = useState<{ pages: Page[]; note?: string } | null>(null);
   const [err, setErr] = useState('');
   const [stage, setStage] = useState<'読み込み中' | '解析中'>('読み込み中');
   const [page, setPage] = useState(0);
   const [bg, setBg] = useState<'light' | 'dark' | 'jade'>('light');
   const [view, setView] = useState<{ s: number; x: number; y: number } | null>(null);
+  // 既定は普通の表示（画面に収めるだけ）。拡大・移動は「拡大モード」に入ってから
+  const [zoomMode, setZoomMode] = useState(false);
+  const swipe = useRef<{ x: number; y: number } | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
   const sub = imageSub(extOf(file.name), new Uint8Array(0));
@@ -115,40 +119,84 @@ export default function ImageViewer({ file }: { file: File }) {
 
   const ready = !!(res && cur);
   useEffect(() => {
-    const el = host.current; if (!el) return;
+    const el = host.current; if (!el || !zoomMode) return;
     return attachZoomGestures(el, {
       plainWheelZooms: true,
       zoom: (f, x, y) => zoomAt(f, x, y),
       pan: (dx, dy) => setView((v) => v && { ...v, x: v.x + dx, y: v.y + dy }),
       onPinchStart: () => { drag.current = null; },
     });
-  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ready, zoomMode]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const go = (d: number) => { if (nav && onNavigate) onNavigate(nav.index + d); };
+  const canPrev = !!nav && nav.index > 0;
+  const canNext = !!nav && nav.index < nav.names.length - 1;
+  useEffect(() => {
+    if (zoomMode || !nav) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft' && canPrev) go(-1);
+      if (e.key === 'ArrowRight' && canNext) go(1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
 
   if (err) return <ErrorBox>{err}</ErrorBox>;
   if (!res || !cur) return <Progress p={{ stage, stages: ['読み込み中', '解析中'], detail: sub === 'heic' ? t('HEIC を WebAssembly で展開しています') : undefined }} onCancel={sub === 'heic' ? () => { heicJob.cancel?.(); } : undefined} />;
   return (
     <div>
       <div className="toolbar">
-        <button onClick={fit}>{t('全体表示')}</button>
-        <button onClick={() => { const el = host.current!; setView({ s: 1, x: (el.clientWidth - cur.w) / 2, y: (el.clientHeight - cur.h) / 2 }); }}>{t('等倍')}</button>
-        <button onClick={() => zoomAt(1 / 1.25)}>{t('縮小')}</button>
-        <button onClick={() => zoomAt(1.25)}>{t('拡大')}</button>
+        {nav && nav.names.length > 1 && (<>
+          <button onClick={() => go(-1)} disabled={!canPrev} data-testid="img-prev" aria-label={t('前のファイル')}>← {t('前へ')}</button>
+          <span className="mono" data-testid="img-pos">{nav.index + 1} / {nav.names.length}</span>
+          <button onClick={() => go(1)} disabled={!canNext} data-testid="img-next" aria-label={t('次のファイル')}>{t('次へ')} →</button>
+        </>)}
+        {zoomMode ? (<>
+          <button onClick={() => { setZoomMode(false); setView(null); }} data-testid="img-zoom-off">{t('通常表示')}</button>
+          <button onClick={fit}>{t('全体表示')}</button>
+          <button onClick={() => { const el = host.current!; setView({ s: 1, x: (el.clientWidth - cur.w) / 2, y: (el.clientHeight - cur.h) / 2 }); }}>{t('等倍')}</button>
+          <button onClick={() => zoomAt(1 / 1.25)}>{t('縮小')}</button>
+          <button onClick={() => zoomAt(1.25)}>{t('拡大')}</button>
+        </>) : (
+          <button onClick={() => { setZoomMode(true); setView(null); }} data-testid="img-zoom-on">{t('拡大モード')}</button>
+        )}
         <button onClick={() => setBg((b) => b === 'light' ? 'dark' : b === 'dark' ? 'jade' : 'light')} data-testid="bg">{t('背景')} {bg === 'light' ? t('ライト') : bg === 'dark' ? t('ダーク') : t('ジェード')}</button>
         {res.pages.length > 1 && (
           <select value={page} onChange={(e) => { setPage(Number(e.target.value)); setView(null); }} aria-label={t('ページ')}>
             {res.pages.map((p, i) => <option key={i} value={i}>{p.label ?? i + 1}</option>)}
           </select>
         )}
-        <span className="mono dims" data-testid="img-dims">{cur.w} × {cur.h} px · {Math.round((view?.s ?? 1) * 100)}%</span>
+        <span className="mono dims" data-testid="img-dims">{cur.w} × {cur.h} px{zoomMode ? ` · ${Math.round((view?.s ?? 1) * 100)}%` : ''}</span>
       </div>
-      <div ref={host} className={'img-host bg-' + bg} data-testid="img-host"
-        onPointerDown={(e) => { if (e.pointerType === 'touch' && !e.isPrimary) { drag.current = null; return; } drag.current = { x: e.clientX, y: e.clientY }; (e.target as HTMLElement).setPointerCapture?.(e.pointerId); }}
-        onPointerMove={(e) => { const d = drag.current; if (!d || !e.isPrimary) return; setView((v) => v && { ...v, x: v.x + e.clientX - d.x, y: v.y + e.clientY - d.y }); drag.current = { x: e.clientX, y: e.clientY }; }}
-        onPointerUp={() => { drag.current = null; }}
-        onDoubleClick={fit}>
-        {view && <img src={cur.url} alt={file.name} draggable={false} data-testid="img" style={{ width: cur.w * view.s, height: cur.h * view.s, transform: `translate(${view.x}px, ${view.y}px)` }} />}
+      <div ref={host} className={'img-host bg-' + bg + (zoomMode ? '' : ' img-fit')} data-testid="img-host"
+        onPointerDown={(e) => {
+          if (!zoomMode) { if (e.isPrimary) swipe.current = { x: e.clientX, y: e.clientY }; return; }
+          if (e.pointerType === 'touch' && !e.isPrimary) { drag.current = null; return; }
+          drag.current = { x: e.clientX, y: e.clientY }; (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+        }}
+        onPointerMove={(e) => { if (!zoomMode) return; const d = drag.current; if (!d || !e.isPrimary) return; setView((v) => v && { ...v, x: v.x + e.clientX - d.x, y: v.y + e.clientY - d.y }); drag.current = { x: e.clientX, y: e.clientY }; }}
+        onPointerUp={(e) => {
+          if (!zoomMode) {
+            const st = swipe.current; swipe.current = null;
+            if (st && nav) {
+              const dx = e.clientX - st.x, dy = e.clientY - st.y;
+              if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
+            }
+            return;
+          }
+          drag.current = null;
+        }}
+        onPointerCancel={() => { drag.current = null; swipe.current = null; }}
+        onDoubleClick={zoomMode ? fit : undefined}>
+        {zoomMode
+          ? (view && <img src={cur.url} alt={file.name} draggable={false} data-testid="img" style={{ width: cur.w * view.s, height: cur.h * view.s, transform: `translate(${view.x}px, ${view.y}px)` }} />)
+          : <img src={cur.url} alt={file.name} draggable={false} data-testid="img" className="img-plain" />}
       </div>
-      <p className="hint">{res.note ? res.note + ' ' : ''}{t('ホイール・ピンチで拡大縮小、ドラッグ（2 本指）で移動、ダブルクリックで全体表示します。')}</p>
+      <p className="hint">{res.note ? res.note + ' ' : ''}{zoomMode
+        ? t('ホイール・ピンチで拡大縮小、ドラッグ（2 本指）で移動、ダブルクリックで全体表示します。')
+        : nav && nav.names.length > 1
+          ? t('スワイプ・矢印キー・ボタンで前後のファイルへ移動します。拡大は「拡大モード」から。')
+          : t('拡大・移動は「拡大モード」から。')}</p>
     </div>
   );
 }

@@ -529,3 +529,7 @@ th:has(> .col-rs) { padding-right: 26px; }
 .dump-details li { padding: var(--sp-2) var(--sp-3); background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-md); }
 .dump-details .why { color: var(--ink-2); margin-top: 2px; }
 .dump-details .msg { color: var(--ink-3); font-size: var(--fs-xs); margin-top: 2px; overflow-wrap: anywhere; }
+
+/* 画像の通常表示（拡大モードでないとき）: 画面に収めるだけ。スワイプで前後移動 */
+.img-host.img-fit { cursor: default; touch-action: pan-y; display: grid; place-items: center; }
+.img-host .img-plain { position: static; max-width: 100%; max-height: 100%; object-fit: contain; }

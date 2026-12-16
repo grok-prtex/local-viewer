@@ -245,6 +245,40 @@ test('ZIP 内の画像と動画を開く', async ({ page, baseURL }) => {
   w.assertClean('media.zip'); expect(w.problems).toEqual([]);
 });
 
+test('ZIP 内の画像を前後へ移動（ボタン・矢印キー・スワイプ）', async ({ page }) => {
+  const { default: JSZip } = await import('jszip');
+  const png = readFileSync(path.join(FX, 'media/sample.png'));
+  const zip = new JSZip();
+  for (const n of ['img10.png', 'img2.png', 'img1.png']) zip.file(n, png);
+  const buf = await zip.generateAsync({ type: 'nodebuffer' });
+  await page.goto('/');
+  await page.getByTestId('file-input').setInputFiles({ name: 'imgs.zip', mimeType: 'application/zip', buffer: buf });
+  await page.locator('li', { hasText: 'img1.png' }).getByRole('button', { name: '開く', exact: true }).click();
+  // 既定は通常表示（% 表示なし）、自然順で 1 / 3
+  await expect(page.getByTestId('img-pos')).toHaveText('1 / 3');
+  await expect(page.getByTestId('img-dims')).not.toContainText('%');
+  await expect(page.getByTestId('img-prev')).toBeDisabled();
+  await page.getByTestId('img-next').click();
+  await expect(page.getByTestId('img-pos')).toHaveText('2 / 3');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.getByTestId('img-pos')).toHaveText('3 / 3');
+  await expect(page.getByTestId('img-next')).toBeDisabled();
+  // 左へスワイプしても末尾なので進まない。右スワイプで前へ
+  const b = (await page.getByTestId('img-host').boundingBox())!;
+  const cy = b.y + b.height / 2;
+  await page.mouse.move(b.x + 80, cy); await page.mouse.down();
+  await page.mouse.move(b.x + 220, cy, { steps: 8 }); await page.mouse.up();
+  await expect(page.getByTestId('img-pos')).toHaveText('2 / 3');
+  // 拡大モードでは前後移動ボタンは残るがスワイプ移動はしない
+  await page.getByTestId('img-zoom-on').click();
+  await expect(page.getByTestId('img-dims')).toContainText('%');
+  await page.mouse.move(b.x + b.width - 80, cy); await page.mouse.down();
+  await page.mouse.move(b.x + 80, cy, { steps: 8 }); await page.mouse.up();
+  await expect(page.getByTestId('img-pos')).toHaveText('2 / 3');
+  await page.getByTestId('img-zoom-off').click();
+  await expect(page.getByTestId('img-dims')).not.toContainText('%');
+});
+
 test('Parasolid is unsupported', async ({ page }) => {
   await page.goto('/');
   await page.setInputFiles('input[type=file]', 'tests/fixtures/sample.x_t');
@@ -342,6 +376,9 @@ test('モバイル：2 本指ピンチで画像を拡大', async ({ browser }) =
   await page.setInputFiles('input[type=file]', 'tests/fixtures/media/sample.png');
   const dims = page.getByTestId('img-dims');
   await expect(dims).toBeVisible();
+  // 既定は通常表示。ピンチ拡大は「拡大モード」に入ってから
+  await page.getByTestId('img-zoom-on').click();
+  await expect(dims).toContainText('%');
   const before = await dims.innerText();
   const b = (await page.getByTestId('img-host').boundingBox())!;
   const cdp = await ctx.newCDPSession(page);

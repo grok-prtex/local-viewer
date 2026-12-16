@@ -442,4 +442,10 @@ export const EN: Record<string, string> = {
   "SQL ファイルを取り込めませんでした：{0}": "Could not load the SQL file: {0}",
   "このファイルから、表として読み取れるデータは見つかりませんでした。「ソース」で内容を確認できます。": "No table data could be read from this file. Check the contents in the Source tab.",
   "SQL（ダンプをテーブルとして表示）": "SQL (dump shown as tables)",
+  "前のファイル": "Previous file",
+  "次のファイル": "Next file",
+  "通常表示": "Normal view",
+  "拡大モード": "Zoom mode",
+  "スワイプ・矢印キー・ボタンで前後のファイルへ移動します。拡大は「拡大モード」から。": "Swipe, use the arrow keys, or use the buttons to move between files. Use Zoom mode to zoom in.",
+  "拡大・移動は「拡大モード」から。": "Use Zoom mode to zoom and pan.",
 };

@@ -3,6 +3,8 @@ import { size } from './Mail';
 import { ErrorBox } from '../ui';
 import { Progress, type ProgressState } from '../progress';
 import { t } from '../i18n';
+import { detectFormat } from '../detect';
+import type { FileNav } from '../nav';
 import { ArcError, GZ_MAX, MAX_ENTRIES, SEVENZ_MAX, blobReader, bytesReader, gunzip, innerName, isTar, listTar, type ArcEntry } from '../archive';
 
 /** 一覧の 1 行。get() で中身を取り出します */
@@ -46,7 +48,7 @@ function tarItems(list: ArcEntry[], slice: (o: number, n: number) => Blob): Item
   return list.map((e) => (e.dir ? e : { ...e, get: async () => slice(e.offset!, e.size) }));
 }
 
-export default function ArchiveViewer({ file, onOpen, canOpenName, canOpen }: { file: File; onOpen: (f: File) => void; canOpenName: (n: string) => boolean; canOpen: (n: string, d: Uint8Array) => boolean }) {
+export default function ArchiveViewer({ file, onOpen, canOpenName, canOpen }: { file: File; onOpen: (f: File, siblings?: File[], nav?: FileNav) => void; canOpenName: (n: string) => boolean; canOpen: (n: string, d: Uint8Array) => boolean }) {
   const [data, setData] = useState<Loaded | null>(null);
   const [err, setErr] = useState('');
   const [note, setNote] = useState('');
@@ -101,8 +103,17 @@ export default function ArchiveViewer({ file, onOpen, canOpenName, canOpen }: { 
   const base = (n: string) => n.replace(/\/$/, '').split('/').pop() || n;
   const open = async (it: Item) => {
     setBusy(base(it.name)); setNote('');
-    try { const b = await it.get!(); setBusy(null); onOpen(new File([b], base(it.name))); }
-    catch (e) { setBusy(null); setNote(fail(e)); }
+    try {
+      const b = await it.get!(); setBusy(null);
+      // 画像なら、同じアーカイブの中の画像を前後へ移動できるように一覧を渡します
+      const images = data.items.filter((x) => !x.dir && x.get && detectFormat(x.name, new Uint8Array()) === 'image')
+        .sort((a, b2) => a.name.localeCompare(b2.name, undefined, { numeric: true }));
+      const index = images.findIndex((x) => x.name === it.name);
+      const nav: FileNav | undefined = index >= 0 && images.length > 1
+        ? { names: images.map((x) => base(x.name)), index, load: async (i) => new File([await images[i].get!()], base(images[i].name)) }
+        : undefined;
+      onOpen(new File([b], base(it.name)), undefined, nav);
+    } catch (e) { setBusy(null); setNote(fail(e)); }
   };
   const save = async (it: Item) => {
     setNote('');

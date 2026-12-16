@@ -4,8 +4,10 @@ import { size } from './Mail';
 import { ErrorBox } from '../ui';
 import { Progress, readWithProgress, type ProgressState } from '../progress';
 import { t } from '../i18n';
+import { detectFormat } from '../detect';
+import type { FileNav } from '../nav';
 
-export default function ZipViewer({ file, onOpen, canOpenName }: { file: File; onOpen: (f: File) => void; canOpenName: (n: string) => boolean }) {
+export default function ZipViewer({ file, onOpen, canOpenName }: { file: File; onOpen: (f: File, siblings?: File[], nav?: FileNav) => void; canOpenName: (n: string) => boolean }) {
   const [zip, setZip] = useState<JSZip | null>(null);
   const [err, setErr] = useState('');
   const [prog, setProg] = useState<ProgressState>({ stage: '読み込み中', pct: 0, stages: ['読み込み中', '解析中'] });
@@ -23,11 +25,22 @@ export default function ZipViewer({ file, onOpen, canOpenName }: { file: File; o
   if (!zip) return <Progress p={prog} />;
   if (ext) return <Progress p={{ stage: '解析中', pct: ext.pct, detail: t('{0} を取り出しています', ext.name), stages: ['読み込み中', '解析中'] }} />;
   const files = Object.values(zip.files).filter((f) => !f.dir && !f.name.startsWith('__MACOSX/'));
+  const extract = async (name: string, progress = false) => {
+    const data = await zip.file(name)!.async('uint8array', progress ? (m) => setExt({ name: name.split('/').pop() || name, pct: m.percent }) : undefined);
+    return new File([data as BlobPart], name.split('/').pop() || name);
+  };
   const open = async (name: string) => {
     setExt({ name: name.split('/').pop() || name, pct: 0 });
-    const data = await zip.file(name)!.async('uint8array', (m) => setExt({ name: name.split('/').pop() || name, pct: m.percent }));
+    const f = await extract(name, true);
     setExt(null);
-    onOpen(new File([data as BlobPart], name.split('/').pop() || name));
+    // 画像なら、同じ ZIP の中の画像を前後へ移動できるように一覧を渡します
+    const images = files.filter((x) => detectFormat(x.name, new Uint8Array()) === 'image')
+      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const index = images.findIndex((x) => x.name === name);
+    const nav: FileNav | undefined = index >= 0 && images.length > 1
+      ? { names: images.map((x) => x.name.split('/').pop() || x.name), index, load: (i) => extract(images[i].name) }
+      : undefined;
+    onOpen(f, undefined, nav);
   };
   const save = async (name: string) => {
     const blob = await zip.file(name)!.async('blob'); const url = URL.createObjectURL(blob);
