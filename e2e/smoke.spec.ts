@@ -37,7 +37,8 @@ async function openFixture(page: Page, name: string) {
 test('ドロップ画面', async ({ page, baseURL }) => {
   const w = watch(page, baseURL!);
   await page.goto('/');
-  await expect(page.getByText('ファイルはPCから外部送信されません')).toBeVisible();
+  await expect(page.getByTestId('quiet-privacy')).toBeVisible();
+  await expect(page.locator('footer .decl li')).toHaveCount(3);
   await expect(page.getByText('準備中')).toHaveCount(0);
   await expect(page.getByText(/AVI|WMV|FLV/)).toHaveCount(0);
   await page.evaluate(() => document.fonts.ready);

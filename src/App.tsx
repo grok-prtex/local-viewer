@@ -170,12 +170,13 @@ export default function App() {
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jumpToOpen(); } }}>{t('ファイルを開く')}</button>
       <header className="top">
         <a className="brand" href="/" onClick={(e) => { e.preventDefault(); goHome(false); }}>
+          <Mark />
           <span className="title">{t('なんでもローカルビューア')}</span>
         </a>
-        <div className="privacy-wrap">
-          <p className="privacy"><span className="dot" aria-hidden />{t('ファイルはPCから外部送信されません／すべてブラウザ内で処理されます')}</p>
-          <p className="privacy-sub">{t('開いたファイルはこのタブを閉じるまでブラウザ内に一時的に残ります（外部送信はしません）')}</p>
-        </div>
+        <p className="quiet" data-testid="quiet-privacy">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="2" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></svg>
+          {t('ブラウザ内だけで処理し、外部へ送信しません')}
+        </p>
         <Prefs />
       </header>
       {picker}
@@ -238,19 +239,45 @@ export default function App() {
         )}
       </main>
       <footer className="foot">
-        <span>{t('a-ef · ユーティリティを、すぐに。')}</span>
-        <span>{t('表示のみの道具です。編集・変換・保存の機能はありません。')}</span>
-        <span className="source">
-          <a href="https://github.com/grok-prtex/local-viewer" target="_blank" rel="noopener noreferrer" data-testid="source-link">{t('ソースコード（GitHub）')}</a>
-          {' · '}
-          <a className="mono" href={`https://github.com/grok-prtex/local-viewer/commit/${__COMMIT__.replace('-dirty', '')}`} target="_blank" rel="noopener noreferrer" data-testid="commit">{__COMMIT__}</a>
-          {' · '}
-          <a href="/licenses.txt" target="_blank" rel="noopener" data-testid="licenses-link">{t('ライセンス表記')}</a>
-          {' · '}
-          <a href="/formats/" data-testid="formats-link">{t('対応形式の案内')}</a>
-        </span>
+        <div className="foot-panel">
+          <div className="foot-spec">
+            <div className="foot-cell foot-id">
+              <div className="foot-brand"><Mark /><span>a-ef</span><span className="sep">·</span><span>{t('ユーティリティを、すぐに。')}</span></div>
+            </div>
+            <section className="foot-cell foot-decl" aria-labelledby="foot-decl-title">
+              <h2 className="foot-key" id="foot-decl-title">{t('ファイルの扱いに関する宣言')}</h2>
+              <ol className="decl">
+                <li><span className="decl-no">{t('第1')}</span><span>{t('ファイルを外へ送りません。すべての処理はこのブラウザの中で完結します。')}</span></li>
+                <li><span className="decl-no">{t('第2')}</span><span>{t('ファイルを残しません。タブを閉じれば、開いた内容も消えます。')}</span></li>
+                <li><span className="decl-no">{t('第3')}</span><span>{t('ファイルを書き換えません。編集も変換もせず、表示のみに徹します。')}</span></li>
+              </ol>
+            </section>
+            <nav className="foot-cell foot-links" aria-labelledby="foot-links-title">
+              <h2 className="foot-key" id="foot-links-title">{t('リンク')}</h2>
+              <ul>
+                <li><a href="https://github.com/grok-prtex/local-viewer" target="_blank" rel="noopener noreferrer" data-testid="source-link"><small>{t('ソース')}</small>{t('ソースコード（GitHub）')}</a></li>
+                <li><a href={`https://github.com/grok-prtex/local-viewer/commit/${__COMMIT__.replace('-dirty', '')}`} target="_blank" rel="noopener noreferrer" data-testid="commit"><small>{t('コミット')}</small><span className="hash">{__COMMIT__}</span></a></li>
+                <li><a href="/licenses.txt" target="_blank" rel="noopener" data-testid="licenses-link"><small>{t('ライセンス')}</small>{t('ライセンス表記')}</a></li>
+                <li><a href="/formats/" data-testid="formats-link"><small>{t('対応形式')}</small>{t('対応形式の案内')}</a></li>
+              </ul>
+            </nav>
+          </div>
+          <div className="foot-base"><span>{t('ブラウザ内処理・外部送信なし')}</span><span>{t('表示専用')}</span></div>
+        </div>
       </footer>
     </div>
+  );
+}
+
+/** a-ef の4マスロゴ（右上の1マスだけ Jade） */
+function Mark() {
+  return (
+    <svg className="mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+      <rect x="3" y="3" width="15.5" height="15.5" rx="3.4" className="mk-ink" />
+      <rect x="21.5" y="3" width="15.5" height="15.5" rx="3.4" className="mk-signal" />
+      <rect x="3" y="21.5" width="15.5" height="15.5" rx="3.4" className="mk-ink" />
+      <rect x="21.5" y="21.5" width="15.5" height="15.5" rx="3.4" className="mk-ink" />
+    </svg>
   );
 }
 
