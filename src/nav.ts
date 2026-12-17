@@ -9,3 +9,14 @@ export interface FileNav {
   index: number;
   load: (index: number) => Promise<File>;
 }
+
+/**
+ * macOS などが入れるメタデータ（__MACOSX/ 以下、AppleDouble の ._名前、.DS_Store）かどうか。
+ * 前後移動の画像一覧からは外します。
+ */
+export function isArchiveMeta(name: string): boolean {
+  const parts = name.replace(/^\.\//, '').split('/');
+  if (parts.includes('__MACOSX')) return true;
+  const base = parts[parts.length - 1];
+  return base.startsWith('._') || base === '.DS_Store';
+}

@@ -5,7 +5,7 @@ import { ErrorBox } from '../ui';
 import { Progress, readWithProgress, type ProgressState } from '../progress';
 import { t } from '../i18n';
 import { detectFormat } from '../detect';
-import type { FileNav } from '../nav';
+import { isArchiveMeta, type FileNav } from '../nav';
 
 export default function ZipViewer({ file, onOpen, canOpenName }: { file: File; onOpen: (f: File, siblings?: File[], nav?: FileNav) => void; canOpenName: (n: string) => boolean }) {
   const [zip, setZip] = useState<JSZip | null>(null);
@@ -34,7 +34,7 @@ export default function ZipViewer({ file, onOpen, canOpenName }: { file: File; o
     const f = await extract(name, true);
     setExt(null);
     // 画像なら、同じ ZIP の中の画像を前後へ移動できるように一覧を渡します
-    const images = files.filter((x) => detectFormat(x.name, new Uint8Array()) === 'image')
+    const images = files.filter((x) => !isArchiveMeta(x.name) && detectFormat(x.name, new Uint8Array()) === 'image')
       .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     const index = images.findIndex((x) => x.name === name);
     const nav: FileNav | undefined = index >= 0 && images.length > 1

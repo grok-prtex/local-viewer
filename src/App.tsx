@@ -32,7 +32,7 @@ const IfcViewer = lazy(() => import('./viewers/IfcViewer'));
 const PsdViewer = lazy(() => import('./viewers/PsdViewer'));
 
 /** siblings: 一緒に選ばれたファイル（OBJ の .mtl・テクスチャ、glTF の .bin・画像など） */
-interface Opened { file: File; kind: FormatKind; siblings?: File[]; via?: string; nav?: FileNav; }
+interface Opened { file: File; kind: FormatKind; siblings?: File[]; via?: string; nav?: FileNav; loadError?: boolean; }
 const GROUPS = ['Office', 'Mail', 'CAD', 'BIM', 'Image', 'Media', 'Archive', 'Font', 'Text', 'Code'] as const;
 /** 複数ファイルを一度に選んだとき、主に表示するファイル（3D モデル本体を優先） */
 function mainFile(files: File[]): File {
@@ -77,6 +77,7 @@ export default function App() {
   const dropRef = useRef<HTMLDivElement>(null);
   const focusDropAfterClose = useRef(false);
   const goHome = (erase: boolean) => {
+    epoch.current++;
     setStack([]);
     if (erase) { emit('feature_use', { feature: 'clear' }); clearSession().catch(() => {}); }
     focusDropAfterClose.current = true;
@@ -103,8 +104,17 @@ export default function App() {
     if (focusOpenTarget()) pendingJump.current = false;
   };
 
+  // 画面の世代。読み込みの途中で「戻る」「閉じる／消去」「別のファイルを開く」などが行われたら進め、
+  // 遅れて届いた古い読み込み結果は捨てます（連続した前後移動は最後の操作だけを反映します）
+  const epoch = useRef(0);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const stackRef = useRef(stack);
+  stackRef.current = stack;
   const open = useCallback(async (file: File, replace: boolean, siblings?: File[], via = 'picker', nav?: FileNav) => {
+    const mine = ++epoch.current;
     const head = new Uint8Array(await file.slice(0, 4096).arrayBuffer());
+    if (!alive.current || mine !== epoch.current) return;
     const o: Opened = { file, kind: detectFormat(file.name, head), siblings: siblings?.filter((f) => f !== file), via, nav };
     setStack((s) => (replace ? [o] : [...s, o]));
     window.scrollTo(0, 0);
@@ -112,13 +122,27 @@ export default function App() {
   const openChild = useCallback((f: File, siblings?: File[], nav?: FileNav) => open(f, false, siblings, 'child', nav), [open]);
   // アーカイブ内の前後移動は、いまの画面を置き換えます（戻る先は一覧のまま）
   const navigate = useCallback(async (index: number) => {
-    const cur = stack[stack.length - 1];
+    const from = stackRef.current;
+    const cur = from[from.length - 1];
     if (!cur?.nav || index < 0 || index >= cur.nav.names.length) return;
-    const file = await cur.nav.load(index);
+    const mine = ++epoch.current;
+    const stale = () => !alive.current || mine !== epoch.current;
+    // いまの画面がまだ移動元のままのときだけ置き換えます
+    const swap = (o: Opened) => setStack((s) => (stale() || s[s.length - 1] !== cur ? s : [...s.slice(0, -1), o]));
+    const nav: FileNav = { ...cur.nav, index };
+    let file: File;
+    try {
+      file = await cur.nav.load(index);
+    } catch (e) {
+      // 取り出せなかったときも、その位置のエラー画面として前後移動ボタンを残します
+      console.warn('nav load failed', e);
+      if (!stale()) swap({ file: new File([new Uint8Array([0])], nav.names[index]), kind: 'image', via: 'child', nav, loadError: true });
+      return;
+    }
     const head = new Uint8Array(await file.slice(0, 4096).arrayBuffer());
-    const o: Opened = { file, kind: detectFormat(file.name, head), via: 'child', nav: { ...cur.nav, index } };
-    setStack((s) => [...s.slice(0, -1), o]);
-  }, [stack]);
+    if (stale()) return;
+    swap({ file, kind: detectFormat(file.name, head), via: 'child', nav });
+  }, []);
   const openList = useCallback((list: FileList | null | undefined, via = 'picker') => {
     const fs = list ? Array.from(list) : []; if (!fs.length) return;
     const main = mainFile(fs); open(main, true, fs.length > 1 ? fs : undefined, fs.length > 1 ? via + '_multi' : via);
@@ -194,7 +218,7 @@ export default function App() {
           <section className="viewer">
             <div className="viewer-head">
               <div className="crumbs">
-                {stack.length > 1 && <button className="ghost" data-testid="back" onClick={() => { emit('feature_use', { feature: 'back' }); setStack((s) => s.slice(0, -1)); }}>{t('戻る')}</button>}
+                {stack.length > 1 && <button className="ghost" data-testid="back" onClick={() => { emit('feature_use', { feature: 'back' }); epoch.current++; setStack((s) => s.slice(0, -1)); }}>{t('戻る')}</button>}
                 <div>
                   <div className="fname" data-testid="file-name">{current.file.name}</div>
                   <div className="mono meta">{(['image', 'video', 'audio'].includes(current.kind) ? null : (formatInfo(current.kind, extOf(current.file.name)) ? t(formatInfo(current.kind, extOf(current.file.name))!.label) : null)) ?? (extOf(current.file.name).toUpperCase() || t('不明な形式'))} · {size(current.file.size)}</div>
@@ -251,7 +275,7 @@ function EmptyFile({ file }: { file: File }) {
 function Viewer({ o, openChild, canOpen, canOpenName, onNavigate }: { o: Opened; openChild: (f: File, siblings?: File[], nav?: FileNav) => void; canOpen: (n: string, d: Uint8Array) => boolean; canOpenName: (n: string) => boolean; onNavigate: (index: number) => void }) {
   const { file, kind } = o;
   // 0 バイトはどの形式でも解析せず、空ファイルとして案内します
-  if (file.size === 0) return <EmptyFile file={file} />;
+  if (file.size === 0 && !o.loadError) return <EmptyFile file={file} />;
   switch (kind) {
     case 'pdf': return <PdfViewer file={file} />;
     case 'eml': return <EmlViewer file={file} onOpen={openChild} canOpen={canOpen} />;
@@ -261,7 +285,7 @@ function Viewer({ o, openChild, canOpen, canOpenName, onNavigate }: { o: Opened;
     case 'bimnative': return <ErrorBox>{t('Revit/Archicad形式は開けません。IFCで書き出してください')}<br />{t('Revit の場合は［ファイル］→［書き出し］→［IFC］、Archicad の場合は［ファイル］→［名前を付けて保存］で IFC を選ぶと、このビューアで開けるファイルになります。')}</ErrorBox>;
     case 'dxf': return <DxfViewer file={file} />;
     case 'csv': return <SheetViewer file={file} csv />;
-    case 'image': return <ImageViewer file={file} nav={o.nav} onNavigate={onNavigate} />;
+    case 'image': return <ImageViewer file={file} nav={o.nav} onNavigate={onNavigate} loadError={o.loadError} />;
     case 'psd': return <PsdViewer file={file} />;
     case 'video': case 'audio': return <MediaViewer file={file} kind={kind} />;
     case 'text': return <TextViewer file={file} />;

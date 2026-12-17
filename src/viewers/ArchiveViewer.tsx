@@ -4,7 +4,7 @@ import { ErrorBox } from '../ui';
 import { Progress, type ProgressState } from '../progress';
 import { t } from '../i18n';
 import { detectFormat } from '../detect';
-import type { FileNav } from '../nav';
+import { isArchiveMeta, type FileNav } from '../nav';
 import { ArcError, GZ_MAX, MAX_ENTRIES, SEVENZ_MAX, blobReader, bytesReader, gunzip, innerName, isTar, listTar, type ArcEntry } from '../archive';
 
 /** 一覧の 1 行。get() で中身を取り出します */
@@ -101,16 +101,32 @@ export default function ArchiveViewer({ file, onOpen, canOpenName, canOpen }: { 
   if (err) return <ErrorBox>{err}</ErrorBox>;
   if (!data || !tree) return <Progress p={prog} onCancel={() => { job.cancelled = true; setErr(t('読み込みをキャンセルしました。')); }} />;
   const base = (n: string) => n.replace(/\/$/, '').split('/').pop() || n;
+  /**
+   * 7z は、画像を開くと一覧が画面から外れて書庫（libarchive のワーカー）が閉じられるため、
+   * 一覧の get() では前後の画像を取り出せません。取り出せないときは書庫を開き直して取り出します。
+   */
+  const readEntry = async (it: Item): Promise<Blob> => {
+    try { return await it.get!(); }
+    catch (e) {
+      if (data?.kind !== '7z') throw e;
+      const again = await load7z(file);
+      try {
+        const same = again.items.find((x) => x.name === it.name);
+        if (!same?.get) throw e;
+        return await same.get();
+      } finally { again.close?.(); }
+    }
+  };
   const open = async (it: Item) => {
     setBusy(base(it.name)); setNote('');
     try {
       const b = await it.get!(); setBusy(null);
       // 画像なら、同じアーカイブの中の画像を前後へ移動できるように一覧を渡します
-      const images = data.items.filter((x) => !x.dir && x.get && detectFormat(x.name, new Uint8Array()) === 'image')
+      const images = data.items.filter((x) => !x.dir && x.get && !isArchiveMeta(x.name) && detectFormat(x.name, new Uint8Array()) === 'image')
         .sort((a, b2) => a.name.localeCompare(b2.name, undefined, { numeric: true }));
       const index = images.findIndex((x) => x.name === it.name);
       const nav: FileNav | undefined = index >= 0 && images.length > 1
-        ? { names: images.map((x) => base(x.name)), index, load: async (i) => new File([await images[i].get!()], base(images[i].name)) }
+        ? { names: images.map((x) => base(x.name)), index, load: async (i) => new File([await readEntry(images[i])], base(images[i].name)) }
         : undefined;
       onOpen(new File([b], base(it.name)), undefined, nav);
     } catch (e) { setBusy(null); setNote(fail(e)); }

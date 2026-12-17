@@ -77,7 +77,7 @@ async function decode(file: File, sub: ImageSub): Promise<{ pages: Page[]; note?
   throw new Error('unsupported');
 }
 
-export default function ImageViewer({ file, nav, onNavigate }: { file: File; nav?: FileNav; onNavigate?: (index: number) => void }) {
+export default function ImageViewer({ file, nav, onNavigate, loadError }: { file: File; nav?: FileNav; onNavigate?: (index: number) => void; loadError?: boolean }) {
   const [res, setRes] = useState<{ pages: Page[]; note?: string } | null>(null);
   const [err, setErr] = useState('');
   const [stage, setStage] = useState<'読み込み中' | '解析中'>('読み込み中');
@@ -86,7 +86,10 @@ export default function ImageViewer({ file, nav, onNavigate }: { file: File; nav
   const [view, setView] = useState<{ s: number; x: number; y: number } | null>(null);
   // 既定は普通の表示（画面に収めるだけ）。拡大・移動は「拡大モード」に入ってから
   const [zoomMode, setZoomMode] = useState(false);
-  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const swipe = useRef<{ x: number; y: number; id: number } | null>(null);
+  // 触れている指（ポインター）。2 本以上になった操作はスワイプ移動にしません
+  const touches = useRef(new Set<number>());
+  const multi = useRef(false);
   const host = useRef<HTMLDivElement>(null);
   const drag = useRef<{ x: number; y: number } | null>(null);
   const sub = imageSub(extOf(file.name), new Uint8Array(0));
@@ -94,6 +97,7 @@ export default function ImageViewer({ file, nav, onNavigate }: { file: File; nav
   useEffect(() => {
     let alive = true; let made: Page[] = [];
     (async () => {
+      if (loadError) throw new Error('load');
       const head = new Uint8Array(await file.slice(0, 64).arrayBuffer());
       const s = imageSub(extOf(file.name), head) ?? sub ?? 'native';
       if (alive) setStage('解析中');
@@ -131,8 +135,9 @@ export default function ImageViewer({ file, nav, onNavigate }: { file: File; nav
   const go = (d: number) => { if (nav && onNavigate) onNavigate(nav.index + d); };
   const canPrev = !!nav && nav.index > 0;
   const canNext = !!nav && nav.index < nav.names.length - 1;
+  const hasNav = !!nav && nav.names.length > 1;
   useEffect(() => {
-    if (zoomMode || !nav) return;
+    if ((zoomMode && !err) || !nav) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'ArrowLeft' && canPrev) go(-1);
       if (e.key === 'ArrowRight' && canNext) go(1);
@@ -141,7 +146,19 @@ export default function ImageViewer({ file, nav, onNavigate }: { file: File; nav
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  if (err) return <ErrorBox>{err}</ErrorBox>;
+  if (err) return (
+    <div data-testid="img-error">
+      {hasNav && (
+        <div className="toolbar">
+          <button onClick={() => go(-1)} disabled={!canPrev} data-testid="img-prev" aria-label={t('前のファイル')}>← {t('前へ')}</button>
+          <span className="mono" data-testid="img-pos">{nav!.index + 1} / {nav!.names.length}</span>
+          <button onClick={() => go(1)} disabled={!canNext} data-testid="img-next" aria-label={t('次のファイル')}>{t('次へ')} →</button>
+        </div>
+      )}
+      <ErrorBox>{err}</ErrorBox>
+      {hasNav && <p className="hint">{t('前後のファイルへは、ボタンか矢印キーで移動できます。')}</p>}
+    </div>
+  );
   if (!res || !cur) return <Progress p={{ stage, stages: ['読み込み中', '解析中'], detail: sub === 'heic' ? t('HEIC を WebAssembly で展開しています') : undefined }} onCancel={sub === 'heic' ? () => { heicJob.cancel?.(); } : undefined} />;
   return (
     <div>
@@ -170,15 +187,24 @@ export default function ImageViewer({ file, nav, onNavigate }: { file: File; nav
       </div>
       <div ref={host} className={'img-host bg-' + bg + (zoomMode ? '' : ' img-fit')} data-testid="img-host"
         onPointerDown={(e) => {
-          if (!zoomMode) { if (e.isPrimary) swipe.current = { x: e.clientX, y: e.clientY }; return; }
+          if (!zoomMode) {
+            touches.current.add(e.pointerId);
+            if (touches.current.size > 1 || !e.isPrimary) { multi.current = true; swipe.current = null; return; }
+            multi.current = false;
+            swipe.current = { x: e.clientX, y: e.clientY, id: e.pointerId };
+            return;
+          }
           if (e.pointerType === 'touch' && !e.isPrimary) { drag.current = null; return; }
           drag.current = { x: e.clientX, y: e.clientY }; (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
         }}
         onPointerMove={(e) => { if (!zoomMode) return; const d = drag.current; if (!d || !e.isPrimary) return; setView((v) => v && { ...v, x: v.x + e.clientX - d.x, y: v.y + e.clientY - d.y }); drag.current = { x: e.clientX, y: e.clientY }; }}
         onPointerUp={(e) => {
           if (!zoomMode) {
+            touches.current.delete(e.pointerId);
             const st = swipe.current; swipe.current = null;
-            if (st && nav) {
+            const wasMulti = multi.current;
+            if (!touches.current.size) multi.current = false;
+            if (st && st.id === e.pointerId && !wasMulti && nav) {
               const dx = e.clientX - st.x, dy = e.clientY - st.y;
               if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
             }
@@ -186,7 +212,7 @@ export default function ImageViewer({ file, nav, onNavigate }: { file: File; nav
           }
           drag.current = null;
         }}
-        onPointerCancel={() => { drag.current = null; swipe.current = null; }}
+        onPointerCancel={(e) => { touches.current.delete(e.pointerId); if (!touches.current.size) multi.current = false; drag.current = null; swipe.current = null; }}
         onDoubleClick={zoomMode ? fit : undefined}>
         {zoomMode
           ? (view && <img src={cur.url} alt={file.name} draggable={false} data-testid="img" style={{ width: cur.w * view.s, height: cur.h * view.s, transform: `translate(${view.x}px, ${view.y}px)` }} />)

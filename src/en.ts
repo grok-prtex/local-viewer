@@ -1,5 +1,6 @@
 /** 英語辞書。キーは日本語の原文（i18n.ts 参照）。i18n.test.ts でキーの過不足を検査します */
 export const EN: Record<string, string> = {
+  "前後のファイルへは、ボタンか矢印キーで移動できます。": "Use the buttons or arrow keys to move to the previous or next file.",
   "{0} 行目は JSON として解釈できないため、元のまま表示しています（{1}）": "Line {0} is not valid JSON, so it is shown as-is ({1})",
   "先頭 {0} 件を整形して表示しています（読み込んだ先頭 30 MB の中に {1} 件）。残りは「ソースを表示」で見られます。": "Formatted the first {0} records ({1} records in the first 30 MB that was read). Use “View source” to see the rest.",
   "先頭 {0} 件を整形して表示しています（全 {1} 件）。残りは「ソースを表示」で見られます。": "Formatted the first {0} records (of {1}). Use “View source” to see the rest.",
