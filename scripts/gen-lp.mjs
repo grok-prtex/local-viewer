@@ -11,6 +11,7 @@ import { topContent } from './top-content.mjs';
 import { alsoText, FORMAT_COUNT } from './format-count.mjs';
 import { writeTrustPages } from './trust-pages.mjs';
 import { writeSitemapPage } from './sitemap-page.mjs';
+import { writeFaqPage } from './faq-page.mjs';
 import { topEnglish, landingEnglish } from './static-en.mjs';
 import { otherFormatCount } from './format-count.mjs';
 const ORIGIN = (process.env.SITE_ORIGIN ?? '').replace(/\/$/, '');
@@ -64,7 +65,7 @@ ${extraHead}</head>
 <main class="lp">
 ${body}
 </main>
-<footer class="lp-foot"><span>a-ef · ユーティリティを、すぐに。</span><span><a href="/">ビューアを開く</a> · <a href="/formats/">対応形式の案内</a> · <a href="/about-files/">ファイルの扱い</a> · <a href="/changes/">更新履歴</a> · <a href="/contact/">お問い合わせ</a> · <a href="/terms/">利用規約</a> · <a href="/privacy/">プライバシーポリシー</a> · <a href="/sitemap/">サイトマップ</a> · <a href="https://github.com/grok-prtex/local-viewer" rel="noopener">ソースコード（GitHub）</a></span><span class="lp-ver">版 ${VERSION} · ${VERSION_DATE}</span></footer>
+<footer class="lp-foot"><span>a-ef · ユーティリティを、すぐに。</span><span><a href="/">ビューアを開く</a> · <a href="/formats/">対応形式の案内</a> · <a href="/about-files/">ファイルの扱い</a> · <a href="/changes/">更新履歴</a> · <a href="/faq/">よくある質問</a> · <a href="/contact/">お問い合わせ</a> · <a href="/terms/">利用規約</a> · <a href="/privacy/">プライバシーポリシー</a> · <a href="/sitemap/">サイトマップ</a> · <a href="https://github.com/grok-prtex/local-viewer" rel="noopener">ソースコード（GitHub）</a></span><span class="lp-ver">版 ${VERSION} · ${VERSION_DATE}</span></footer>
 </body>
 </html>
 `;
@@ -185,6 +186,7 @@ ${related('')}`;
     urls.push({ loc: url, pri: '0.8' });
   }
 }
+urls.push(writeFaqPage({ dist, shell, origin: ORIGIN, crumbs }));
 urls.push(writeSitemapPage({ dist, shell, origin: ORIGIN, crumbs }));
 urls.push(...writeTrustPages({ dist, shell, origin: ORIGIN, formatCount: FORMAT_COUNT }));
 if (ORIGIN) {

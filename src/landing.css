@@ -90,3 +90,7 @@ html[lang="en"] .static-en { display: block; }
 .landing-en h2 { font-size: var(--fs-h4); margin: var(--sp-8, 40px) 0 var(--sp-3); font-weight: var(--w-semibold); padding-top: var(--sp-4); }
 .landing-en p { color: var(--ink-2); }
 html.lv-viewing body.landing > .landing-en { display: none; }
+
+.top-doc .top-faq-link { margin-top: 24px; line-height: 1.9; color: var(--ink-3); }
+.top-doc .top-faq-link a, .top-doc p.note a { color: var(--signal-ink); }
+.top-doc .top-faq-link a { white-space: nowrap; }

@@ -270,6 +270,7 @@ export default function App() {
                 <li><a href="/formats/" data-testid="formats-link"><small>{t('対応形式')}</small>{t('対応形式の案内')}</a></li>
                 <li><a href="/about-files/" data-testid="about-files-link"><small>{t('ファイルの扱い')}</small>{t('ファイルを送らないしくみ')}</a></li>
                 <li><a href="/changes/" data-testid="changes-link"><small>{t('更新')}</small>{t('更新履歴')}</a></li>
+                <li><a href="/faq/" data-testid="faq-link"><small>{t('質問')}</small>{t('よくある質問')}</a></li>
                 <li><a href="/contact/" data-testid="contact-link"><small>{t('連絡')}</small>{t('お問い合わせ')}</a></li>
                 <li><a href="/terms/" data-testid="terms-link"><small>{t('規約')}</small>{t('利用規約')}</a></li>
                 <li><a href="/privacy/" data-testid="privacy-link"><small>{t('個人情報')}</small>{t('プライバシーポリシー')}</a></li>

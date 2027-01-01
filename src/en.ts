@@ -112,6 +112,8 @@ export const EN: Record<string, string> = {
   "プライバシーポリシー": "Privacy policy",
   "一覧": "Directory",
   "サイトマップ": "Site map",
+  "質問": "Questions",
+  "よくある質問": "FAQ",
   "個人情報": "Privacy",
   "利用規約": "Terms of use",
   "規約": "Terms",

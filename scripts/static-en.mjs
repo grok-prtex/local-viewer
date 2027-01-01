@@ -5,7 +5,7 @@ export function topEnglish(n) {
   return '<section class="top-doc lp static-en" lang="en" data-static-en>\n'
     + '<h2>About Anything Local Viewer</h2>\n'
     + '<p>Anything Local Viewer opens PDF, STEP, DXF, STL, 3MF, IFC, images, email files, spreadsheets, databases and archives in your browser. There is nothing to install and no sign-up. Drop a file onto the page, or choose a file, and it opens right there.</p>\n'
-    + '<p>Your files are not uploaded. They are read and displayed inside your browser only. The Japanese text above explains what the viewer can do, how to use it, the supported formats (' + n + ' kinds), and answers common questions. <a href="/formats/">See the list of supported formats</a>.</p>\n'
+    + '<p>Your files are not uploaded. They are read and displayed inside your browser only. The Japanese text above explains what the viewer can do, how to use it, the supported formats (' + n + ' kinds), and how files are handled. <a href="/formats/">See the list of supported formats</a>.</p>\n'
     + '</section>\n';
 }
 export function landingEnglish(l, others) {

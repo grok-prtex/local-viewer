@@ -1,0 +1,40 @@
+/* よくある質問（/faq/） */
+.lp.lp-faq { max-width: 880px; box-sizing: border-box; font-family: var(--font-sans); line-height: 1.8; overflow-wrap: anywhere; }
+.lp-faq *, .lp-faq *::before, .lp-faq *::after { box-sizing: border-box; }
+.lp.lp-faq h1 { font-size: 36px; line-height: 1.3; }
+.lp.lp-faq .lead { font-size: 16px; margin-bottom: 24px; text-wrap: pretty; }
+.fq-jump { display: flex; flex-wrap: wrap; gap: 8px; padding: 16px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.fq-jump a { display: inline-flex; align-items: center; min-height: 40px; padding: 6px 14px; border: 1px solid var(--line-2); border-radius: var(--r-md); color: var(--ink); font-size: 13px; line-height: 1.5; text-decoration: none; }
+.fq-jump a:hover { border-color: var(--signal); }
+.fq-section { scroll-margin-top: 16px; }
+.lp.lp-faq .fq-section h2 { font-size: 22px; line-height: 1.4; margin: 40px 0 16px; padding: 0 0 0 12px; border: 0; border-left: 3px solid var(--signal); }
+.lp-faq dl { margin: 0; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); overflow: hidden; }
+.fq-item { padding: 22px 24px; }
+.fq-item + .fq-item { border-top: 1px solid var(--line); }
+.fq-item dt, .fq-item dd { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 12px; margin: 0; }
+.fq-item dt { color: var(--ink); font-weight: 600; font-size: 16px; line-height: 1.7; }
+.fq-item dd { margin-top: 10px; color: var(--ink-2); font-size: 15px; line-height: 1.9; text-wrap: pretty; }
+.fq-mark { font-family: var(--font-mono); font-weight: 600; text-align: center; }
+dt .fq-mark { color: var(--signal-ink); }
+dd .fq-mark { color: var(--ink-3); }
+.fq-contact { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-top: 40px; padding: 22px 24px; border: 1px solid var(--line); border-left: 3px solid #0E9E6B; border-radius: var(--r-lg); background: var(--surface); }
+.lp.lp-faq .fq-contact h2 { margin: 0 0 4px; padding: 0; border: 0; font-size: 17px; line-height: 1.6; }
+.fq-contact p { margin: 0; font-size: 14px; }
+.fq-contact a { flex: none; display: inline-flex; align-items: center; min-height: 42px; padding: 8px 18px; border: 1px solid var(--line-2); border-radius: var(--r-md); color: var(--signal-ink); text-decoration: none; font-size: 14px; }
+.fq-contact a:hover { border-color: var(--signal); }
+.lp-faq a:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; box-shadow: var(--focus-ring); }
+body:has(> main.lp-faq) > .lp-foot { line-height: 2; }
+body:has(> main.lp-faq) > .lp-foot a { display: inline-block; white-space: nowrap; }
+@media (max-width: 640px) {
+  .lp.lp-faq { padding: 20px 16px 40px; }
+  .lp.lp-faq h1 { font-size: 28px; }
+  .lp.lp-faq .lead { font-size: 14px; }
+  .fq-jump { gap: 6px; padding: 12px 0; }
+  .fq-jump a { padding: 6px 10px; font-size: 12px; }
+  .lp.lp-faq .fq-section h2 { font-size: 20px; margin: 32px 0 12px; padding-left: 10px; }
+  .fq-item { padding: 18px 16px; }
+  .fq-item dt, .fq-item dd { grid-template-columns: 16px minmax(0, 1fr); gap: 10px; }
+  .fq-item dt { font-size: 15px; }
+  .fq-item dd { font-size: 14px; }
+  .fq-contact { flex-direction: column; align-items: flex-start; gap: 14px; padding: 18px 16px; margin-top: 32px; }
+}

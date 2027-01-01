@@ -46,6 +46,7 @@ export function writeSitemapPage({ dist, shell, origin, crumbs }) {
     + '<p class="sm-section-lead">各ページでは、その形式の説明と使い方を読めます。その場でファイルを開くこともでき、ほかの対応形式のファイルも表示できます。</p>'
     + '<div class="sm-grid">' + formatColumns + '</div></section>'
     + '<section class="sm-section" id="support-pages" aria-labelledby="sm-support"><h2 id="sm-support">サポートとサイトの情報</h2><ul class="sm-support">'
+    + item('/faq/', 'よくある質問', '使い方、開けるファイル、ファイルの扱いについての質問と答えです。')
     + item('/contact/', 'お問い合わせ', '不具合のご報告やご要望をお送りいただけます。')
     + item('/about-files/', 'ファイルの扱い', 'アップロードしないしくみを説明します。')
     + item('/changes/', '更新履歴', '主な更新を、新しい順に載せています。')
