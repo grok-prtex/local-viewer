@@ -30,18 +30,6 @@
 /* お問い合わせ・規約・説明・更新履歴 */
 .lp-foot { align-items: baseline; }
 .lp-foot .lp-ver { font-family: var(--font-mono); white-space: nowrap; }
-.contact-form { margin-top: var(--sp-6); display: grid; gap: var(--sp-4); max-width: 640px; }
-.contact-form .field { display: grid; gap: 6px; }
-.contact-form label { font-weight: var(--w-semibold); color: var(--ink); font-size: var(--fs-sm); }
-.contact-form .opt, .contact-form .req { margin-left: 8px; font-size: var(--fs-xs); font-weight: normal; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--ink-3); }
-.contact-form .req { color: var(--signal-ink); border-color: var(--signal-line); }
-.contact-form input, .contact-form select, .contact-form textarea { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-md); padding: 10px 12px; width: 100%; box-sizing: border-box; }
-.contact-form input:focus-visible, .contact-form select:focus-visible, .contact-form textarea:focus-visible { outline: none; box-shadow: var(--focus-ring); border-color: var(--signal); }
-.contact-form .cta { border: 0; cursor: pointer; justify-self: start; font: inherit; }
-.contact-form .cta[disabled] { opacity: .6; cursor: default; }
-.contact-status { margin: 0; min-height: 1.5em; }
-.contact-status.ok { color: var(--signal-ink); }
-.contact-status.err { color: var(--danger, #b42318); }
 .lp figure.flow { margin: var(--sp-4) 0 0; }
 .lp figure.flow svg { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
 .lp figure.flow figcaption { margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--ink-3); }

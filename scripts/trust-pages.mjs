@@ -1,6 +1,12 @@
 // お問い合わせ・利用規約・プライバシーポリシー・ファイルの扱い・更新履歴のページを dist に書き出します。
 // 更新履歴は CHANGELOG.md（正本）から作ります。
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+
+const assetVersion = (name) => createHash('sha256').update(readFileSync(new URL('../public/' + name, import.meta.url))).digest('hex').slice(0, 12);
+const CONTACT_VERSION = assetVersion('contact.js');
+const CONTACT_CSS_VERSION = assetVersion('contact.css');
+const LP_CSS_VERSION = assetVersion('lp.css');
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -20,23 +26,47 @@ const CONTACT = 'view@a-ef.com';
 
 function contactBody(sitekey) {
   return `<p class="crumbs"><a href="/">トップ</a> › お問い合わせ</p>
-<p class="lp-code">CONTACT</p>
-<h1>お問い合わせ</h1>
-<p class="lead">不具合のご連絡、こうなったら便利という要望、そのほかのご質問を受け付けています。返事が必要な場合は、返信先のメールアドレスへお返事します。</p>
-<form class="contact-form" id="contact-form" action="/api/contact" method="post" novalidate data-testid="contact-form">
-  <div class="field"><label for="cf-name">お名前<span class="opt">任意</span></label><input id="cf-name" name="name" type="text" maxlength="80" autocomplete="name"></div>
-  <div class="field"><label for="cf-email">返信先メールアドレス<span class="req">必須</span></label><input id="cf-email" name="email" type="email" maxlength="200" autocomplete="email" required></div>
-  <div class="field"><label for="cf-kind">種類<span class="req">必須</span></label><select id="cf-kind" name="kind" required><option value="不具合">不具合</option><option value="要望">要望</option><option value="その他">その他</option></select></div>
-  <div class="field"><label for="cf-message">本文<span class="req">必須</span></label><textarea id="cf-message" name="message" rows="8" maxlength="4000" required></textarea></div>
-  <p class="note" data-testid="contact-note">送るのは入力した文字だけです。ファイルは添付できません。開いたファイルの中身が送られることもありません。不具合のときは、ファイルの形式（拡張子）と、どんな表示になったかを書いていただけると助かります。</p>
+<div class="contact-intro">
+  <div><p class="lp-code">CONTACT</p>
+  <h1>お問い合わせ</h1></div>
+  <p class="lead">不具合のご連絡、こうなったら便利という要望、そのほかのご質問を受け付けています。返事が必要な場合は、返信先のメールアドレスへお返事します。</p>
+</div>
+<div class="contact-layout">
+<form class="contact-form" id="contact-form" action="/api/contact" method="post" novalidate data-testid="contact-form" aria-labelledby="contact-form-title">
+  <div class="contact-card-head"><h2 id="contact-form-title">フォームから送る</h2><p><span class="req">必須</span> の項目を入力してください。</p></div>
+  <div class="contact-fields">
+  <div class="contact-pair">
+  <div class="field"><label for="cf-name"><span>お名前</span><span class="opt">任意</span></label><input id="cf-name" name="name" type="text" maxlength="80" autocomplete="name"></div>
+  <div class="field"><label for="cf-email"><span>返信先メールアドレス</span><span class="req">必須</span></label><input id="cf-email" name="email" type="email" maxlength="200" autocomplete="email" required></div>
+  </div>
+  <div class="field field-kind"><label for="cf-kind"><span>種類</span><span class="req">必須</span></label><div class="contact-select"><select id="cf-kind" name="kind" required><option value="不具合">不具合</option><option value="要望">要望</option><option value="その他">その他</option></select></div></div>
+  <div class="field"><label for="cf-message"><span>本文</span><span class="req">必須</span></label><textarea id="cf-message" name="message" rows="8" maxlength="4000" required aria-describedby="contact-note"></textarea></div>
+  </div>
+  <div class="contact-submit-area">
+  <div class="contact-note"><p class="contact-note-title">送信前にご確認ください</p>
+  <p class="note" id="contact-note" data-testid="contact-note">送るのは入力した文字だけです。ファイルは添付できません。開いたファイルの中身が送られることもありません。不具合のときは、ファイルの形式（拡張子）と、どんな表示になったかを書いていただけると助かります。</p></div>
   <div class="cf-turnstile" data-sitekey="${esc(sitekey)}" data-language="ja"></div>
-  <button class="cta" type="submit" data-testid="contact-submit">送信する</button>
   <p class="contact-status" id="contact-status" role="status" aria-live="polite" data-testid="contact-status"></p>
+  <button class="cta" type="submit" data-testid="contact-submit">送信する</button>
+  </div>
 </form>
-<p class="note">フォームを使わずに、メールで <a href="mailto:${CONTACT}">${CONTACT}</a> へ送ることもできます。</p>
-<p class="note">送っていただいた内容の扱いは <a href="/privacy/">プライバシーポリシー</a> をご覧ください。</p>
+<aside class="contact-aside" aria-label="お問い合わせの補足">
+  <section class="contact-side-card">
+    <p class="lp-code">EMAIL</p>
+    <h2>メールでのお問い合わせ</h2>
+    <p>フォームを使わずに、次のメールアドレスへ直接送ることもできます。</p>
+    <a class="contact-mail" href="mailto:${CONTACT}"><span>${CONTACT}</span><span class="contact-mail-arrow" aria-hidden="true">→</span></a>
+  </section>
+  <section class="contact-side-card">
+    <p class="lp-code">PRIVACY</p>
+    <h2>送っていただいた内容について</h2>
+    <p>送っていただいた内容の扱いは、プライバシーポリシーをご覧ください。</p>
+    <a class="contact-privacy" href="/privacy/">プライバシーポリシーを読む <span aria-hidden="true">→</span></a>
+  </section>
+</aside>
+</div>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
-<script src="/contact.js" defer></script>`;
+<script src="/contact.js?v=${CONTACT_VERSION}" defer></script>`;
 }
 
 const terms = `<p class="crumbs"><a href="/">トップ</a> › 利用規約</p>
@@ -183,6 +213,8 @@ export function writeTrustPages({ dist, shell, origin, formatCount }) {
     mkdirSync(dist + path, { recursive: true });
     let html = shell({ path, title, desc, body, jsonld: [] });
     if (path === '/contact/') {
+      html = html.replace('<main class="lp">', '<main class="lp lp-contact">')
+        .replace('<link rel="stylesheet" href="/lp.css">', '<link rel="stylesheet" href="/lp.css?v=' + LP_CSS_VERSION + '">\n<link rel="stylesheet" href="/contact.css?v=' + CONTACT_CSS_VERSION + '">');
       // 問い合わせページだけ、Turnstile の読み込みと送信を許します
       html = html.replace(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/, (_, c) => '<meta http-equiv="Content-Security-Policy" content="' + c
         .replace("script-src 'self'", "script-src 'self' https://challenges.cloudflare.com")

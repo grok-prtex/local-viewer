@@ -5,17 +5,27 @@
   var status = document.getElementById('contact-status');
   var button = form.querySelector('button[type="submit"]');
   function say(text, kind) { status.textContent = text; status.className = 'contact-status' + (kind ? ' ' + kind : ''); }
+  function mark(field, invalid) {
+    if (invalid) { field.setAttribute('aria-invalid', 'true'); field.setAttribute('aria-describedby', field === form.message ? 'contact-note contact-status' : 'contact-status'); }
+    else { field.removeAttribute('aria-invalid'); if (field === form.message) field.setAttribute('aria-describedby', 'contact-note'); else field.removeAttribute('aria-describedby'); }
+    field.parentElement.classList.toggle('has-error', invalid);
+  }
+  [form.email, form.message].forEach(function (field) {
+    field.addEventListener('input', function () { mark(field, false); });
+  });
   form.addEventListener('submit', function (e) {
     e.preventDefault();
+    mark(form.email, false);
+    mark(form.message, false);
     var email = form.email.value.trim();
     var message = form.message.value.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { say('返信先メールアドレスを正しく入力してください。', 'err'); form.email.focus(); return; }
-    if (!message) { say('本文を入力してください。', 'err'); form.message.focus(); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { say('返信先メールアドレスを正しく入力してください。', 'err'); mark(form.email, true); form.email.focus(); return; }
+    if (!message) { say('本文を入力してください。', 'err'); mark(form.message, true); form.message.focus(); return; }
     var tokenEl = form.querySelector('[name="cf-turnstile-response"]');
     var token = tokenEl ? tokenEl.value : '';
     if (!token) { say('送信前の確認が終わっていません。少し待ってから、もう一度お試しください。', 'err'); return; }
     button.disabled = true;
-    say('送信しています…');
+    say('送信しています…', 'sending');
     fetch('/api/contact', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
