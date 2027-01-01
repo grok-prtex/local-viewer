@@ -57,20 +57,9 @@ function contactBody(sitekey) {
   <button class="cta" type="submit" data-testid="contact-submit">送信する</button>
   </div>
 </form>
-<aside class="contact-aside" aria-label="お問い合わせの補足">
-  <section class="contact-side-card">
-    <p class="lp-code">EMAIL</p>
-    <h2>メールでのお問い合わせ</h2>
-    <p>フォームを使わずに、次のメールアドレスへ直接送ることもできます。</p>
-    <a class="contact-mail" href="mailto:${CONTACT}"><span>${CONTACT}</span><span class="contact-mail-arrow" aria-hidden="true">→</span></a>
-  </section>
-  <section class="contact-side-card">
-    <p class="lp-code">PRIVACY</p>
-    <h2>送っていただいた内容について</h2>
-    <p>送っていただいた内容の扱いは、プライバシーポリシーをご覧ください。</p>
-    <a class="contact-privacy" href="/privacy/">プライバシーポリシーを読む <span aria-hidden="true">→</span></a>
-  </section>
-</aside>
+<div class="contact-fallbacks">
+  <p>送っていただいた内容の扱いは<span><a href="/privacy/">プライバシーポリシー</a>をご覧ください。</span></p>
+</div>
 </div>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 <script src="/contact.js?v=${CONTACT_VERSION}" defer></script>`;
