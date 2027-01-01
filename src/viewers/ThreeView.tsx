@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { FreeControls } from './freeControls';
 import { t, resolvedTheme } from '../i18n';
+import { ModelSelContext } from './modelTreeSel';
 
 /** env: 金属・ラフネスの質感（glTF の PBR）を出すため、室内の環境光を映り込ませます */
 interface Props { object: THREE.Object3D; side?: React.ReactNode; up?: 'z' | 'y'; env?: boolean; }
@@ -38,6 +39,7 @@ export default function ThreeView({ object, side, up: up0 = 'z', env = false }: 
   const [colors, setColors] = useState(false);
   const [ghost, setGhost] = useState(true);
   const [picked, setPicked] = useState('');
+  const [selObj, setSelObj] = useState<THREE.Object3D | null>(null);
   const [pivotNote, setPivotNote] = useState('モデル中心');
   const [wire, setWire] = useState(false);
   // 背景は開いた時点のテーマに合わせます（DXF と同じ）
@@ -158,10 +160,26 @@ export default function ThreeView({ object, side, up: up0 = 'z', env = false }: 
     const setColors = (on: boolean) => { meshes.forEach((m, i) => base.set(m, on ? distinct[i] : orig.get(m)!)); applyMats(); setW(wireNow); };
     let wireNow = false;
     let sel: THREE.Mesh | null = null; let selBox: THREE.BoxHelper | null = null;
-    const ray = new THREE.Raycaster(); let down = { x: 0, y: 0 };
-    const onDown = (e: PointerEvent) => { down = { x: e.clientX, y: e.clientY }; };
+    const ray = new THREE.Raycaster();
+    // タップ（クリック）とドラッグ（回転）を区別します。押してから離すまでに一定以上動いたら、元の位置に戻っていても選びません
+    let down: { id: number; x: number; y: number; touch: boolean } | null = null;
+    let dragged = false; const active = new Set<number>();
+    const onDown = (e: PointerEvent) => {
+      active.add(e.pointerId);
+      if (active.size > 1) { dragged = true; return; } // 2 本指（移動・拡大縮小）は選択にしません
+      down = { id: e.pointerId, x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse' }; dragged = e.button !== 0;
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!down || e.pointerId !== down.id || dragged) return;
+      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > (down.touch ? 10 : 4)) dragged = true;
+    };
+    const onCancel = (e: PointerEvent) => { active.delete(e.pointerId); down = null; dragged = true; };
     const onUp = (e: PointerEvent) => {
-      if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4 || e.button !== 0) return;
+      active.delete(e.pointerId);
+      if (!down || e.pointerId !== down.id) return;
+      const wasDrag = dragged || Math.hypot(e.clientX - down.x, e.clientY - down.y) > (down.touch ? 10 : 4);
+      down = null;
+      if (wasDrag || e.button !== 0) return;
       const r = renderer.domElement.getBoundingClientRect();
       ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
       const hit = ray.intersectObjects(meshes.filter((m) => { let o: THREE.Object3D | null = m; while (o) { if (!o.visible) return false; o = o.parent; } return true; }), false)[0];
@@ -171,9 +189,13 @@ export default function ThreeView({ object, side, up: up0 = 'z', env = false }: 
       applyMats(); setW(wireNow);
       let n = ''; let o: THREE.Object3D | null = sel; while (o && !n) { n = o.name; o = o.parent; }
       setPicked(sel ? n || t('（名前なし）') : '');
+      setSelObj(sel);
     };
-    renderer.domElement.addEventListener('pointerdown', onDown);
-    renderer.domElement.addEventListener('pointerup', onUp);
+    const cv = renderer.domElement;
+    cv.addEventListener('pointerdown', onDown);
+    cv.addEventListener('pointermove', onMove);
+    cv.addEventListener('pointerup', onUp);
+    cv.addEventListener('pointercancel', onCancel);
     // ダブルクリックした面の点を回転中心にします
     const onDbl = (e: MouseEvent) => {
       const r = renderer.domElement.getBoundingClientRect();
@@ -215,7 +237,7 @@ export default function ThreeView({ object, side, up: up0 = 'z', env = false }: 
     renderer.domElement.addEventListener('pointerup', upNote); const upT = setInterval(upNote, 300);
     return () => {
       cancelAnimationFrame(raf); clearInterval(upT); ro.disconnect(); controls.dispose();
-      renderer.domElement.removeEventListener('pointerdown', onDown); renderer.domElement.removeEventListener('pointerup', onUp); renderer.domElement.removeEventListener('dblclick', onDbl);
+      cv.removeEventListener('pointerdown', onDown); cv.removeEventListener('pointermove', onMove); cv.removeEventListener('pointerup', onUp); cv.removeEventListener('pointercancel', onCancel); cv.removeEventListener('dblclick', onDbl);
       distinct.forEach((m) => m.dispose()); ghostCache.forEach((m) => m.dispose());
       object.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); });
       envTex?.dispose(); renderer.dispose(); el.removeChild(renderer.domElement);
@@ -223,6 +245,7 @@ export default function ThreeView({ object, side, up: up0 = 'z', env = false }: 
   }, [object]);
 
   return (
+    <ModelSelContext.Provider value={selObj}>
     <div className="three-wrap">
       <div className="toolbar tb3d" ref={tb}>
         <button onClick={() => api.current?.fit()}>{t('全体表示')}</button>
@@ -245,6 +268,7 @@ export default function ThreeView({ object, side, up: up0 = 'z', env = false }: 
       {picked && <p className="picked" data-testid="picked">{t('選択中：')}<b>{picked}</b></p>}
       <p className="hint">{coarse ? t('タップで部品を選択、ダブルタップでその点を回転中心に、1本指で回転、2本指で移動・拡大縮小します。') : t('クリックで部品を選択、ダブルクリックでその点を回転中心に、ドラッグで回転、右ドラッグ（2本指）で移動、ホイール（ピンチ）で拡大縮小します。')}</p>
     </div>
+    </ModelSelContext.Provider>
   );
 }
 const fmt = (v: number) => (Math.abs(v) >= 100 ? v.toFixed(1) : v.toFixed(2));
