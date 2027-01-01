@@ -4,6 +4,10 @@
 import { execSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdirSync, appendFileSync } from 'node:fs';
 import { PAGES } from './lp-data.mjs';
+import { LANDING } from './landing-data.mjs';
+import { EXTRA } from './landing-extra.mjs';
+import { MORE } from './landing-more.mjs';
+import { topContent } from './top-content.mjs';
 const ORIGIN = (process.env.SITE_ORIGIN ?? '').replace(/\/$/, '');
 if (ORIGIN && !/^https:\/\/[a-z0-9.-]+$/.test(ORIGIN)) throw new Error('SITE_ORIGIN は https://ホスト名 の形で指定してください');
 const dist = new URL('../dist/', import.meta.url).pathname;
@@ -16,7 +20,7 @@ const ld = (o) => `<script type="application/ld+json">${JSON.stringify(o).replac
 // 再現可能なビルドのため、日付はコミットの日付を使います
 const today = (() => { try { return execSync('git log -1 --format=%cs').toString().trim(); } catch { return '2026-01-01'; } })();
 
-function shell({ path, title, desc, body, jsonld }) {
+function shell({ path, title, desc, body, jsonld, canonical = path, suffix = true, extraHead = '', bodyAttr = '' }) {
   const url = ORIGIN + path;
   return `<!doctype html>
 <html lang="ja">
@@ -24,9 +28,9 @@ function shell({ path, title, desc, body, jsonld }) {
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="${csp}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)} | なんでもローカルビューア</title>
+<title>${esc(title)}${suffix ? ' | なんでもローカルビューア' : ''}</title>
 <meta name="description" content="${esc(desc)}">
-${ORIGIN ? `<link rel="canonical" href="${url}">\n` : ''}<meta name="referrer" content="no-referrer">
+${ORIGIN ? `<link rel="canonical" href="${ORIGIN + canonical}">\n` : ''}<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#FBFBF9" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0D0F11" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
@@ -47,8 +51,8 @@ ${ORIGIN ? `<meta property="og:url" content="${url}">
 <script src="/lp.js"></script>
 <script src="/site.js"></script>
 ${jsonld.filter(Boolean).map(ld).join('\n')}
-</head>
-<body>
+${extraHead}</head>
+<body${bodyAttr}>
 <header class="lp-top"><a class="brand" href="/"><img src="/favicon.svg" alt="" width="22" height="22">なんでもローカルビューア</a><nav><a href="/formats/">対応形式の案内</a></nav></header>
 <main class="lp">
 ${body}
@@ -59,7 +63,7 @@ ${body}
 `;
 }
 const crumbs = (items) => (!ORIGIN ? null : { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: ORIGIN + path })) });
-const related = (except, group) => `<ul class="related">${PAGES.filter((p) => p.slug !== except).sort((a, b) => (b.group === group) - (a.group === group)).map((p) => `<li><a href="/formats/${p.slug}/">${esc(p.name)}<span class="mono">${p.exts.map((x) => '.' + x).join(' ')}</span></a></li>`).join('')}</ul>`;
+const related = (except, group) => `<ul class="related">${LANDING.filter((p) => p.slug !== except).sort((a, b) => (b.group === group) - (a.group === group)).map((p) => `<li><a href="/formats/${p.slug}/">${esc(p.label)}<span class="mono">${p.exts.map((x) => '.' + x).join(' ')}</span></a></li>`).join('')}</ul>`;
 
 const urls = [{ loc: ORIGIN + '/', pri: '1.0' }, { loc: ORIGIN + '/formats/', pri: '0.8' }];
 for (const p of PAGES) {
@@ -89,8 +93,11 @@ ${related(p.slug, p.group)}`;
     { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: p.faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
   ];
   mkdirSync(dist + path, { recursive: true });
-  writeFileSync(dist + path + 'index.html', shell({ path, title: p.title, desc: p.desc, body, jsonld }));
-  urls.push({ loc: ORIGIN + path, pri: '0.7' });
+  // 入口ページにする形式は、このあと本体アプリ入りのページで上書きします
+  if (!LANDING.some((l) => l.slug === p.slug)) {
+    writeFileSync(dist + path + 'index.html', shell({ path, title: p.title, desc: p.desc, body, jsonld }));
+    urls.push({ loc: ORIGIN + path, pri: '0.7' });
+  }
 }
 // 一覧ページ
 {
@@ -106,6 +113,69 @@ ${related('')}`;
   mkdirSync(dist + path, { recursive: true });
   writeFileSync(dist + path + 'index.html', shell({ path, title: '対応形式の案内（CAD・BIM・3D・メール・画像・データ）', desc: 'STEP・IGES・STL・IFC・DXF・3D PDF・MSG・EML・HEIC・PSD・ZIP・Parquet・Access などを、アップロードせずブラウザだけで表示する無料ビューアの対応形式の案内です。', body, jsonld: [crumbs([['トップ', '/'], ['対応形式の案内', path]])] }));
 }
+// 形式ごとの入口ページ（/formats/pdf/ など）。本体のアプリ（index.html と同じスクリプト）を読み込み、このページの上でファイルを開けるようにします。
+// 説明・できること・よくある質問は静的 HTML として書き出すので、JavaScript を実行しないクローラーにも読めます。
+{
+  const appScripts = [...index.matchAll(/<script type="module"[^>]*><\/script>/g)].map((m) => m[0]).join('\n');
+  const appCss = [...index.matchAll(/<link rel="stylesheet"[^>]*>/g)].map((m) => m[0]).join('\n');
+  const themeInit = '<script src="/theme-init.js"><\/script>';
+  const links = (except) => '<ul class="related">' + LANDING.filter((l) => l.slug !== except).map((l) => '<li><a href="/formats/' + l.slug + '/">' + esc(l.label) + '<span class="mono">' + l.exts.map((x) => '.' + x).join(' ') + '</span></a></li>').join('') + '</ul>';
+  for (const l of LANDING) {
+    const path = '/formats/' + l.slug + '/';
+    const url = ORIGIN + path;
+    const exts = l.exts.map((x) => '.' + x).join(' ');
+    const old = PAGES.find((q) => q.slug === l.slug);
+    const info = (old?.trouble ? '<h2>うまく開けないとき</h2>\n<dl class="faq">' + old.trouble.map(([q, a]) => '<dt>' + esc(q) + '</dt><dd>' + esc(a) + '</dd>').join('') + '</dl>\n' : '')
+      + (ORIGIN && old?.articles ? '<h2>技術的な解説</h2>\n<ul>' + old.articles.map(([t, u]) => '<li><a href="' + esc(u) + '">' + esc(t) + '</a></li>').join('') + '</ul>\n' : '');
+    const x = EXTRA[l.slug] ?? {};
+    const labelOf = (slug) => LANDING.find((q) => q.slug === slug);
+    const rel = (x.related ?? []).map(labelOf).filter(Boolean);
+    const body = '<div class="landing-intro lp" lang="ja">\n'
+      + '<p class="crumbs"><a href="/">トップ</a> › <a href="/formats/">対応形式の案内</a> › ' + esc(l.label) + '</p>\n'
+      + '<p class="lp-code">' + esc(l.group) + ' · ' + exts + '</p>\n'
+      + '<h1>' + esc(l.h1) + '</h1>\n'
+      + '<p class="lead">' + esc(l.lead) + '</p>\n'
+      + '<noscript><p class="note">このページでファイルを開くには、ブラウザの JavaScript を有効にしてください。</p></noscript>\n'
+      + '</div>\n'
+      + '<div id="root"></div>\n'
+      + '<div class="landing-doc lp" lang="ja">\n'
+      + (x.about ? '<h2>' + esc(l.name) + ' ファイルとは</h2>\n' + x.about.map((t) => '<p>' + esc(t) + '</p>\n').join('') : '')
+      + '<figure class="shot"><img src="/seo-img/' + l.slug + '.png" width="1280" height="860" loading="lazy" alt="' + esc(l.label) + 'でファイルを開いた画面"><figcaption>' + esc(x.screen ?? '') + '</figcaption></figure>\n'
+      + (MORE[l.slug]?.tips ? '<h2>' + esc(l.name) + ' を表示するときの補足</h2>\n' + MORE[l.slug].tips.map((t) => '<p>' + esc(t) + '</p>\n').join('') : '')
+      + (MORE[l.slug]?.scene ? '<p>' + esc(MORE[l.slug].scene) + '</p>\n' : '')
+      + (MORE[l.slug]?.scene2 ? '<p>' + esc(MORE[l.slug].scene2) + '</p>\n' : '')
+      + (MORE[l.slug]?.scene3 ? '<p>' + esc(MORE[l.slug].scene3) + '</p>\n' : '')
+      + '<h2>できること</h2>\n<ul class="can">' + l.can.map((c) => '<li>' + esc(c) + '</li>').join('') + '</ul>\n'
+      + '<h2>開き方の手順</h2>\n<ol class="steps">' + (x.steps ?? []).map((t) => '<li>' + esc(t) + '</li>').join('') + '</ol>\n'
+      + (x.problems ? '<h2>よくある困りごと</h2>\n<dl class="faq">' + x.problems.map(([q, a]) => '<dt>' + esc(q) + '</dt><dd>' + esc(a) + '</dd>').join('') + '</dl>\n' : '')
+      + info
+      + (x.limits ? '<h2>対応していないこと・制限</h2>\n<ul class="can">' + x.limits.map((t) => '<li>' + esc(t) + '</li>').join('') + '</ul>\n' : '')
+      + '<h2>ファイルを送らないしくみ</h2>\n<p>読み込んだファイルは、お使いのブラウザの中だけで解析して表示します。ファイルをサーバーへアップロードすることは一切ありません。再読み込みしても表示が消えないよう、開いたファイルはこのタブを閉じるまでブラウザ内（IndexedDB）に一時的に残し、「閉じる／消去」を押すとすぐに消去します。通信の制限はブラウザのセキュリティ設定（Content-Security-Policy）でも強制しています。</p>\n'
+      + '<h2>よくある質問</h2>\n<dl class="faq">' + l.faq.map(([q, a]) => '<dt>' + esc(q) + '</dt><dd>' + esc(a) + '</dd>').join('') + '</dl>\n'
+      + (rel.length ? '<h2>関連する形式</h2>\n<ul class="related">' + rel.map((o) => '<li><a href="/formats/' + o.slug + '/">' + esc(o.label) + '<span class="mono">' + o.exts.map((e) => '.' + e).join(' ') + '</span></a></li>').join('') + '</ul>\n' : '')
+      + '<h2>ほかの形式のビューア</h2>\n' + links(l.slug) + '\n'
+      + '<p class="note"><a href="/">なんでもローカルビューアのトップ</a> · <a href="/formats/">対応形式の案内</a></p>\n'
+      + '</div>';
+    const jsonld = [
+      ORIGIN ? { '@context': 'https://schema.org', '@type': 'WebApplication', name: l.label + '（なんでもローカルビューア）', url, description: l.desc, applicationCategory: 'UtilitiesApplication', operatingSystem: 'Any (web browser)', inLanguage: 'ja', isAccessibleForFree: true, browserRequirements: 'Requires JavaScript', offers: { '@type': 'Offer', price: '0', priceCurrency: 'JPY' } } : null,
+      crumbs([['トップ', '/'], ['対応形式の案内', '/formats/'], [l.label, path]]),
+      { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: [...l.faq, ...((EXTRA[l.slug] ?? {}).problems ?? [])].map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
+    ];
+    const html = shell({
+      path, title: l.title + '｜なんでもローカルビューア', desc: l.desc, body, jsonld, suffix: false,
+      bodyAttr: ' class="landing" data-landing="' + l.slug + '"',
+      extraHead: themeInit + '\n' + appCss + '\n' + appScripts + '\n',
+    })
+      // 入口ページは本体アプリの画面なので、紹介ページ用の lp.js ではなく本体と同じテーマ初期化を使います
+      .replace('<script src="/lp.js"><\/script>\n', '')
+      .replace(/<header class="lp-top">[\s\S]*?<\/header>\n/, '')
+      .replace('<main class="lp">\n', '')
+      .replace('\n</main>\n<footer', '\n<footer');
+    mkdirSync(dist + path, { recursive: true });
+    writeFileSync(dist + path + 'index.html', html);
+    urls.push({ loc: url, pri: '0.8' });
+  }
+}
 if (ORIGIN) {
 appendFileSync(dist + 'robots.txt', `\nSitemap: ${ORIGIN}/sitemap.xml\n`);
 writeFileSync(dist + 'sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
@@ -114,4 +184,12 @@ ${urls.map((u) => `  <url><loc>${u.loc}</loc><lastmod>${today}</lastmod><priorit
 </urlset>
 `);
 }
+console.log(`入口ページ ${LANDING.length} 件を書き出しました`);
 console.log(`紹介ページ ${PAGES.length + 1} 件を書き出しました` + (ORIGIN ? `（sitemap.xml ${urls.length} URL、${ORIGIN}）` : '（SITE_ORIGIN 未指定のため、絶対 URL と sitemap.xml は入れていません）'));
+
+// トップページに、JavaScript なしでも読める本文を入れます（#root の外なので、アプリの起動後も残ります）
+{
+  const f = dist + 'index.html';
+  const html = readFileSync(f, 'utf8');
+  if (html.includes('<!--top-content-->')) writeFileSync(f, html.replace('<!--top-content-->', topContent()));
+}

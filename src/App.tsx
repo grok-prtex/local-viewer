@@ -7,6 +7,8 @@ import { loadSession, saveSession, clearSession, touchSession } from './session'
 import { t, useLang } from './i18n';
 import { emit, watchOpen, siteHook } from './events';
 import type { FileNav } from './nav';
+import { landingPage } from './Landing';
+import './landing.css';
 
 const PdfViewer = lazy(() => import('./viewers/PdfViewer'));
 const EmlViewer = lazy(() => import('./viewers/EmlViewer'));
@@ -43,10 +45,17 @@ const isReady = (k: FormatKind) => FORMATS.some((f) => f.kind === k && f.ready);
 
 export default function App() {
   const lang = useLang();
+  const landing = landingPage();
   const [stack, setStack] = useState<Opened[]>([]);
   const [drag, setDrag] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const current = stack[stack.length - 1];
+  // 形式ごとの入口ページでファイルを表示している間は、静的な説明を隠してビューアを広く使います
+  useEffect(() => {
+    const viewing = !!current;
+    document.documentElement.classList.toggle('lv-viewing', viewing);
+    return () => document.documentElement.classList.remove('lv-viewing');
+  }, [landing, current]);
   const [restored, setRestored] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   // 設置先の追加スクリプト（/site.js）があれば、トップ画面の差し込み口を渡します。標準では何もしません
@@ -169,7 +178,7 @@ export default function App() {
         onClick={jumpToOpen}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); jumpToOpen(); } }}>{t('ファイルを開く')}</button>
       <header className="top">
-        <a className="brand" href="/" onClick={(e) => { e.preventDefault(); goHome(false); }}>
+        <a className="brand" href="/" onClick={(e) => { if (landing) return; e.preventDefault(); goHome(false); }}>
           <Mark />
           <span className="title">{t('なんでもローカルビューア')}</span>
         </a>
@@ -189,7 +198,7 @@ export default function App() {
               <div className="drop-sub">{t('または')} <span className="link">{t('ファイルを選択')}</span>{t('します') && ' ' + t('します')}</div>
               <div className="drop-note">{t('「このファイル、開けない」と思ったら、まずここに入れてみてください。')}</div>
             </div>
-            <section className="formats">
+            {!landing && <section className="formats">
               <h2>{t('対応形式')}</h2>
               <div className="groups">
                 {GROUPS.map((g) => (
@@ -206,13 +215,13 @@ export default function App() {
                   </div>
                 ))}
               </div>
-            </section>
-            <section className="about">
+            </section>}
+            {!landing && <section className="about">
               <h2>{t('しくみ')}</h2>
               <p>{t('読み込んだファイルは、お使いのブラウザの中だけで解析して表示します。ファイルをサーバーへアップロードすることは一切ありません。再読み込みしても表示が消えないよう、開いたファイルはこのタブを閉じるまでブラウザ内（IndexedDB）に一時的に残します。「閉じる／消去」を押すと、すぐに消去します。')}</p>
               <p>{t('通信の制限はブラウザのセキュリティ設定（Content-Security-Policy）でも強制しているため、万一の不具合があってもファイルの内容が外部へ送られることはありません。')}</p>
               <p>{t('ブラウザの開発者ツールの「ネットワーク」で、ファイルを開いたときに外部のサイトへ通信していないことを確認できます。')}</p>
-            </section>
+            </section>}
             <div className="site-slot" ref={siteSlot} data-testid="site-slot" />
           </>
         ) : (

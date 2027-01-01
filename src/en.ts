@@ -43,7 +43,7 @@ export const EN: Record<string, string> = {
   "Outlook のメール（MSG）を読み込めませんでした。": "Could not read the Outlook message (MSG).",
   "PDF を読み込めませんでした。ファイルが壊れている可能性があります。": "Could not load the PDF. The file may be damaged.",
   "PDF ページ": "PDF pages",
-  "PDF・画像・動画・メール・CAD・3D・表データ・圧縮ファイルなどを、アップロードせずブラウザだけで表示します。": "View PDFs, images, video, email, CAD, 3D models, data tables, archives and more right in your browser, without uploading.",
+  "PDF ビューワー、STEP・DXF・3MF・STL などの CAD・3D ビューアとして、インストール不要・アップロードなしでブラウザだけで開ける無料ビューアです。IFC・HEIC・PSD・メール・表データ・ZIP にも対応。登録不要です。": "A free viewer that works as a PDF viewer, STEP viewer, DXF viewer, 3MF viewer, STL viewer and more, right in your browser with no installation and no upload. Also supports IFC, HEIC, PSD, email, tables and ZIP. No sign-up.",
   "PDF（3D PDF 含む）": "PDF (incl. 3D PDF)",
   "PLC・NC（ST / SCL / G コード）": "PLC / NC (ST / SCL / G-code)",
   "PRC を展開しています": "Decoding PRC",

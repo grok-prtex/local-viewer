@@ -67,7 +67,7 @@ function siteHtml(): Plugin {
         '<meta property="og:image:width" content="1200" />',
         '<meta property="og:image:height" content="630" />',
         '<meta name="twitter:card" content="summary_large_image" />',
-        `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebApplication', name: 'なんでもローカルビューア', url: origin + '/', description: 'PDF・CAD（STEP・IGES・STL・DXF）・BIM（IFC）・3D・メール（MSG・EML）・画像（HEIC・PSD）・表データ・圧縮ファイルなどを、アップロードせずブラウザだけで表示する無料のビューアです。', applicationCategory: 'UtilitiesApplication', operatingSystem: 'Any (web browser)', inLanguage: ['ja', 'en'], isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'JPY' } }).replace(/</g, '\\u003c')}</script>`,
+        `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebApplication', name: 'なんでもローカルビューア', url: origin + '/', description: 'PDF ビューワー、STEP・DXF・3MF・STL などの CAD・3D ビューアとして、インストール不要・アップロードなしでブラウザだけで開ける無料ビューアです。IFC・HEIC・PSD・メール・表データ・ZIP にも対応。登録不要です。', applicationCategory: 'UtilitiesApplication', operatingSystem: 'Any (web browser)', inLanguage: ['ja', 'en'], isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'JPY' } }).replace(/</g, '\\u003c')}</script>`,
       ].join('\n    ');
       return html.replace('<!--site-seo-->', seo);
     },

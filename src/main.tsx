@@ -14,4 +14,5 @@ import './app.css';
 import App from './App';
 import { initPrefs } from './i18n';
 initPrefs();
+document.documentElement.classList.add('lv-mounted');
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

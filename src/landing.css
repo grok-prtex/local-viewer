@@ -1,0 +1,83 @@
+/* 形式ごとの入口ページ（/pdf/ など）と、トップページの入口ページへのリンク */
+/* 静的 HTML の説明は、アプリが描画されたらアプリ側の同じ内容に置き換えます（JavaScript なしでも読めます） */
+/* 説明は静的 HTML のまま表示します（アプリ側では同じ文章を描きません）。ファイルを表示している間は隠します */
+body.landing > .landing-intro, body.landing > .landing-doc { display: block; }
+body.landing > footer.lp-foot { display: none; }
+html.lv-viewing body.landing > .landing-intro, html.lv-viewing body.landing > .landing-doc { display: none; }
+/* 並び順: アプリのヘッダー → 見出しと説明 → ドロップ枠 → できること・FAQ → アプリのフッター */
+body.landing, body.landing #root, body.landing .app { display: contents; }
+body.landing .top { order: 1; }
+body.landing > .landing-intro { order: 2; }
+body.landing main { order: 3; }
+body.landing > .landing-doc { order: 4; }
+body.landing .foot { order: 5; }
+body.landing .skip-link { order: 0; }
+body.landing { display: flex; flex-direction: column; min-height: 100vh; }
+body.landing .foot { margin-top: auto; }
+
+body.landing > .landing-intro { width: 100%; max-width: 1180px; margin: 0 auto; padding: var(--sp-6) var(--sp-6) 0; }
+body.landing main { padding-top: var(--sp-5, 20px); }
+.landing-intro .crumbs, .landing-doc .crumbs { font-size: var(--fs-xs); color: var(--ink-3); margin: 0 0 var(--sp-3); }
+.landing-intro .crumbs a { color: var(--ink-3); }
+.landing-intro .lp-code { font-family: var(--font-mono); font-size: var(--fs-micro); letter-spacing: var(--tracking-label); text-transform: uppercase; color: var(--ink-3); margin: 0 0 var(--sp-2); }
+.landing-intro h1 { font-size: clamp(1.35rem, 3vw, 1.9rem); line-height: 1.4; margin: 0 0 var(--sp-3); font-weight: var(--w-semibold); letter-spacing: -0.01em; }
+.landing-intro .lead { font-size: 1rem; color: var(--ink-2); margin: 0; max-width: 820px; }
+body.landing > .landing-doc { width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 var(--sp-6) var(--sp-8, 40px); }
+.landing-doc h2, .landing-links h2 { font-size: var(--fs-h4); margin: var(--sp-8, 40px) 0 var(--sp-3); font-weight: var(--w-semibold); padding-top: var(--sp-4); border-top: 1px solid var(--line); }
+.landing-doc p, .landing-doc li { color: var(--ink-2); }
+.landing-doc .exts { font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--ink-2); }
+.landing-doc ol.steps { padding-left: 1.4em; }
+.landing-doc ul.can li, .landing-doc ol.steps li { margin: 0 0 var(--sp-2); }
+.landing-doc dl.faq dt { font-weight: var(--w-semibold); color: var(--ink); margin-top: var(--sp-4); }
+.landing-doc dl.faq dd { margin: var(--sp-1, 4px) 0 0; color: var(--ink-2); }
+.landing-doc .note, .landing-intro .note { font-size: var(--fs-sm); color: var(--ink-3); margin-top: var(--sp-4); }
+.landing-doc ul.related, .landing-links ul.related, .lp ul.related { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--sp-2); }
+.landing-doc ul.related a, .landing-links ul.related a { display: block; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: var(--r-md); background: var(--surface); color: var(--ink); text-decoration: none; }
+.landing-doc ul.related a:hover, .landing-links ul.related a:hover { border-color: var(--signal-line); }
+.landing-doc ul.related .mono, .landing-links ul.related .mono { display: block; font-size: var(--fs-xs); color: var(--ink-3); margin-top: 2px; }
+.landing-links { max-width: 1180px; margin-left: auto; margin-right: auto; }
+/* JavaScript なしのときは静的な説明を見せます */
+noscript .landing-intro, noscript .landing-doc { display: block; }
+@media (max-width: 640px) {
+  body.landing > .landing-intro { padding: var(--sp-4) var(--sp-4) 0; }
+  body.landing > .landing-doc { padding: 0 var(--sp-4) var(--sp-6); }
+  .landing-intro h1 { font-size: 1.3rem; }
+}
+
+/* トップページの静的な本文（#root の外に置き、アプリの起動後も表示します） */
+body:has(> .top-doc):not(.landing), body:has(> .top-doc):not(.landing) #root, body:has(> .top-doc):not(.landing) .app { display: contents; }
+body:has(> .top-doc):not(.landing) { display: flex; flex-direction: column; min-height: 100vh; }
+body:has(> .top-doc):not(.landing) .top { order: 1; }
+body:has(> .top-doc):not(.landing) main { order: 2; }
+body:has(> .top-doc) > .top-doc { order: 3; }
+body:has(> .top-doc):not(.landing) .foot { order: 4; margin-top: auto; }
+body:has(> .top-doc):not(.landing) .skip-link { order: 0; }
+html.lv-viewing body > .top-doc { display: none; }
+.top-doc { width: 100%; max-width: 1180px; margin: 0 auto; padding: 0 var(--sp-6) var(--sp-8, 40px); }
+.top-doc h1 { font-size: clamp(1.3rem, 2.6vw, 1.7rem); line-height: 1.45; margin: var(--sp-6) 0 var(--sp-3); font-weight: var(--w-semibold); }
+.top-doc h2 { font-size: var(--fs-h4); margin: var(--sp-8, 40px) 0 var(--sp-3); font-weight: var(--w-semibold); padding-top: var(--sp-4); border-top: 1px solid var(--line); }
+.top-doc p, .top-doc li { color: var(--ink-2); }
+.top-doc .lead { font-size: 1.02rem; color: var(--ink); }
+.top-doc .groups { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-4); }
+.top-doc .group { border: 1px solid var(--line); background: var(--surface); border-radius: var(--r-lg); padding: var(--sp-4) var(--sp-5); }
+.top-doc .group ul { list-style: none; margin: 0; padding: 0; }
+.top-doc .group li { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.top-doc .group li:first-child { border-top: 0; }
+.top-doc .group .fmt { font-weight: var(--w-medium); }
+.top-doc .group .fmt a { color: var(--signal-ink); }
+.top-doc .group .exts { font-size: var(--fs-xs); color: var(--ink-3); }
+.top-doc ol.steps { padding-left: 1.4em; }
+.top-doc dl.faq dt { font-weight: var(--w-semibold); color: var(--ink); margin-top: var(--sp-4); }
+.top-doc dl.faq dd { margin: 4px 0 0; color: var(--ink-2); }
+.top-doc ul.related { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--sp-2); }
+.top-doc ul.related a { display: block; padding: 12px 14px; border: 1px solid var(--line-2); border-radius: var(--r-md); background: var(--surface); color: var(--ink); text-decoration: none; }
+.top-doc ul.related .mono { display: block; font-size: var(--fs-xs); color: var(--ink-3); margin-top: 2px; }
+.landing-doc figure.shot { margin: var(--sp-6) 0 0; }
+.landing-doc figure.shot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
+.landing-doc figure.shot figcaption { margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--ink-3); }
+@media (max-width: 900px) { .top-doc .groups { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) { .top-doc { padding: 0 var(--sp-4) var(--sp-6); } .top-doc .groups { grid-template-columns: 1fr; } }
+
+/* トップページ: 静的な本文に対応形式の一覧があるので、アプリ側の同じ一覧と説明は重ねて出しません */
+/* 英語表示のときは、日本語の静的な本文を隠します */
+html[lang="en"] body > .top-doc, html[lang="en"] body.landing > .landing-intro, html[lang="en"] body.landing > .landing-doc { display: none; }
