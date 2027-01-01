@@ -2,7 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import path from 'node:path';
 
 const ACC = path.resolve('../acceptance');
-const treeSel = (page: Page) => page.locator('[data-testid="model-tree"] .tree-row.sel');
+const treeSel = (page: Page) => page.locator(`.tree .tree-row.sel`);
 
 async function openModel(page: Page, file: string) {
   await page.goto('/');
@@ -99,7 +99,12 @@ test.describe('3D の部品選択と部品ツリーの連動（スマホ）', ()
     await openModel(page, path.join(ACC, 'files/step__as1-oc-214.step'));
     const pt = await clickPart(page, true);
     expect(pt).not.toBeNull();
+    // スマホではツリーは下のシートに入っているので、バーから開いて確かめます
+    await expect(page.getByTestId('tree-bar-sel')).toBeVisible();
+    expect(await page.evaluate(() => window.scrollY)).toBeLessThan(20); // テストの tap が要素を画面に入れるための小さな移動は除く
+    await page.getByTestId('tree-bar').tap();
     await expect(treeSel(page)).toHaveCount(1);
+    await page.getByTestId('tree-sheet-close').tap();
     const e = await emptyPoint(page);
     await page.touchscreen.tap(e.x, e.y);
     await expect(treeSel(page)).toHaveCount(0);
@@ -111,6 +116,6 @@ test.describe('3D の部品選択と部品ツリーの連動（スマホ）', ()
     await touch('touchEnd', []);
     await page.waitForTimeout(300);
     await expect(page.getByTestId('picked')).toHaveCount(0);
-    await expect(treeSel(page)).toHaveCount(0);
+    await expect(page.getByTestId('tree-bar-sel')).toHaveCount(0);
   });
 });

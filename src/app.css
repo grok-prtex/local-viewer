@@ -589,3 +589,47 @@ th:has(> .col-rs) { padding-right: 26px; }
   .foot-base { padding: 10px 18px; flex-wrap: wrap; gap: 4px 16px; }
 }
 @media (max-width: 340px) { .top .seg button { padding: 0 8px; } .top { padding-left: 12px; padding-right: 12px; } }
+
+/* ── スマホ：部品ツリーは下から出るシート（案A） ── */
+.tree-anchor[hidden] { display: none; }
+.tree-bar {
+  position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom, 0px)); z-index: 40;
+  height: 48px; min-height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 14px;
+  border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface); color: var(--ink);
+  font: inherit; font-size: 14px; text-align: left; cursor: pointer; touch-action: none;
+  box-shadow: 0 4px 14px rgba(21, 23, 26, .12);
+}
+.tree-bar[hidden] { display: none; }
+.tree-bar-count { flex: none; white-space: nowrap; }
+.tree-bar-up { margin-left: auto; color: var(--ink-3); font-size: 11px; }
+.tree-pill { text-transform: none; letter-spacing: normal; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: var(--signal-wash); color: var(--signal-ink); border-radius: 999px; padding: 3px 10px; font-size: 12px; }
+.tree-bar .tree-pill { margin-left: auto; }
+.tree-bar .tree-pill + .tree-bar-up { margin-left: 0; }
+body.has-tree-bar { padding-bottom: calc(68px + env(safe-area-inset-bottom, 0px)); }
+.tree-scrim { position: fixed; inset: 0; z-index: 45; background: rgba(21, 23, 26, .18); }
+.tree-sheet {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 46; box-sizing: border-box;
+  height: 50dvh; max-height: calc(100dvh - 56px); display: flex; flex-direction: column;
+  padding: 4px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+  border: 1px solid var(--line); border-bottom: 0; border-radius: 18px 18px 0 0;
+  background: var(--surface); box-shadow: 0 -6px 24px rgba(21, 23, 26, .16);
+  overflow: hidden; transition: height .18s ease;
+}
+.tree-sheet.full { height: calc(100dvh - 56px); }
+.tree-sheet-grip { flex: none; touch-action: none; cursor: grab; }
+.tree-grab { display: grid; place-items: center; width: 100%; height: 24px; min-height: 24px; border: 0; background: none; padding: 0; cursor: grab; }
+.tree-grab span { width: 40px; height: 4px; border-radius: 2px; background: var(--line-2); }
+.tree-sheet-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 2px 6px; }
+.tree-sheet-hd .label { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: nowrap; margin-bottom: 0; }
+.tree-sheet-close { flex: none; min-height: 44px; padding: 4px 12px; border: 1px solid var(--line-2); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.tree-sheet-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.tree-sheet ul { padding-left: 16px; }
+.tree-sheet > .tree-sheet-body > ul { padding-left: 0; }
+.tree-sheet .tree-row { height: 40px; min-height: 40px; padding: 0 4px; gap: 2px; }
+.tree-sheet .twisty { position: relative; width: 28px; min-width: 28px; height: 40px; font-size: 12px; }
+.tree-sheet button.twisty::before { content: ''; position: absolute; left: 50%; top: 50%; width: 44px; height: 40px; transform: translate(-50%, -50%); }
+.tree-sheet label { min-height: 40px; gap: 8px; }
+.tree-sheet .tree-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tree-sheet input[type=checkbox] { width: 16px; height: 16px; opacity: .6; }
+.tree-sheet .tree-row.sel { box-shadow: inset 3px 0 0 var(--signal); }
+@media (prefers-reduced-motion: reduce) { .tree-sheet { transition: none; } }
