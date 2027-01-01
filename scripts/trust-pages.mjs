@@ -37,7 +37,7 @@ function contactBody(sitekey) {
   <div class="contact-fields">
   <div class="contact-pair">
   <div class="field"><label for="cf-name"><span>お名前</span><span class="opt">任意</span></label><input id="cf-name" name="name" type="text" maxlength="80" autocomplete="name"></div>
-  <div class="field"><label for="cf-email"><span>返信先メールアドレス</span><span class="req">必須</span></label><input id="cf-email" name="email" type="email" maxlength="200" autocomplete="email" required></div>
+  <div class="field"><label for="cf-email"><span>返信先メールアドレス</span><span class="opt">任意</span></label><input id="cf-email" name="email" type="email" maxlength="200" autocomplete="email" aria-describedby="contact-email-help"><p class="field-help" id="contact-email-help">お返事が必要な場合だけ入力してください。</p></div>
   </div>
   <div class="field field-kind"><label for="cf-kind"><span>種類</span><span class="req">必須</span></label><div class="contact-select"><select id="cf-kind" name="kind" required><option value="不具合">不具合</option><option value="要望">要望</option><option value="その他">その他</option></select></div></div>
   <div class="field"><label for="cf-message"><span>本文</span><span class="req">必須</span></label><textarea id="cf-message" name="message" rows="8" maxlength="4000" required aria-describedby="contact-note"></textarea></div>
@@ -47,6 +47,13 @@ function contactBody(sitekey) {
   <p class="note" id="contact-note" data-testid="contact-note">送るのは入力した文字だけです。ファイルは添付できません。開いたファイルの中身が送られることもありません。不具合のときは、ファイルの形式（拡張子）と、どんな表示になったかを書いていただけると助かります。</p></div>
   <div class="cf-turnstile" data-sitekey="${esc(sitekey)}" data-language="ja"></div>
   <p class="contact-status" id="contact-status" role="status" aria-live="polite" data-testid="contact-status"></p>
+  <div class="contact-confirm" id="contact-confirm" role="group" aria-labelledby="contact-confirm-text" hidden data-testid="contact-confirm">
+    <p id="contact-confirm-text">返信先が空欄です。このまま送るとお返事できませんが、送信しますか？</p>
+    <div class="contact-confirm-actions">
+      <button class="cta" type="button" id="contact-confirm-send" data-testid="contact-confirm-send">送信する</button>
+      <button class="contact-back" type="button" id="contact-confirm-back" data-testid="contact-confirm-back">戻って入力する</button>
+    </div>
+  </div>
   <button class="cta" type="submit" data-testid="contact-submit">送信する</button>
   </div>
 </form>
@@ -100,7 +107,7 @@ const privacy = `<p class="crumbs"><a href="/">トップ</a> › プライバシ
 <h2>ブラウザに保存するもの</h2>
 <p>言語とテーマの設定、利用統計を送るかどうか、利用統計用のランダムな ID を、お使いのブラウザに保存します。</p>
 <h2>お問い合わせで受け取る情報</h2>
-<p>お問い合わせフォームでは、お名前（任意）、返信先メールアドレス、種類、本文を受け取ります。送るのは入力した文字だけで、ファイルは送れません。あわせて、迷惑な送信を防ぐために Cloudflare Turnstile が、ブラウザの種類や IP アドレスなどの技術的な情報を確認します。</p>
+<p>お問い合わせフォームでは、お名前（任意）、返信先メールアドレス（任意）、種類、本文を受け取ります。送るのは入力した文字だけで、ファイルは送れません。あわせて、迷惑な送信を防ぐために Cloudflare Turnstile が、ブラウザの種類や IP アドレスなどの技術的な情報を確認します。</p>
 <p>受け取った内容は、メールで運営者に届き、返事と改善のために使います。それ以外の目的には使わず、本人の同意なく第三者に渡しません（法令による場合を除きます）。メールの送受信には Cloudflare のメール転送を使います。</p>
 <h2>サーバーの記録</h2>
 <p>本サイトは Cloudflare で配信しています。Cloudflare は、配信と安全のために、IP アドレスなどのアクセス情報を記録することがあります。</p>

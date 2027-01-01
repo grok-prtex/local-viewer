@@ -118,3 +118,17 @@
 
 .lp-contact .contact-intro, .lp-contact .contact-note, .lp-contact .contact-side-card { line-break: strict; }
 .lp.lp-contact p { text-wrap: pretty; }
+
+.lp-contact .field-help { margin: -2px 0 0; font-size: 13px; line-height: 1.7; color: var(--ink-2); }
+.lp-contact .contact-confirm { display: flex; flex-direction: column; gap: 14px; padding: 16px 18px; border: 1px solid var(--info-line); border-left: 3px solid var(--info); border-radius: var(--r-md); background: var(--info-wash); }
+.lp-contact .contact-confirm[hidden] { display: none; }
+.lp-contact .contact-confirm p { margin: 0; font-size: 14px; line-height: 1.8; color: var(--ink); }
+.lp-contact .contact-confirm-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.lp.lp-contact .contact-form .contact-back { display: inline-flex; align-items: center; justify-content: center; min-height: 50px; margin: 0; padding: 12px 22px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--paper); color: var(--ink); font-family: var(--font-sans); font-size: 15px; font-weight: var(--w-semibold); line-height: 1.5; cursor: pointer; }
+.lp.lp-contact .contact-form .contact-back:hover { border-color: var(--ink-3); }
+.lp.lp-contact .contact-form .contact-back:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; box-shadow: var(--focus-ring); }
+.lp.lp-contact .contact-form .cta[hidden] { display: none; }
+@media (max-width: 639px) {
+  .lp-contact .contact-confirm-actions { flex-direction: column; }
+  .lp.lp-contact .contact-form .contact-confirm .cta, .lp.lp-contact .contact-form .contact-back { width: 100%; }
+}
