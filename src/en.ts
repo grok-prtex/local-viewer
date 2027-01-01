@@ -110,6 +110,8 @@ export const EN: Record<string, string> = {
   "ファイルを外へ送りません。ファイルの読み込みと表示は、このブラウザの中だけで行います。": "We do not send your files anywhere. Files are read and displayed only inside this browser.",
   "ファイルはブラウザの中だけで処理します": "Files are processed only in your browser",
   "プライバシーポリシー": "Privacy policy",
+  "一覧": "Directory",
+  "サイトマップ": "Site map",
   "個人情報": "Privacy",
   "利用規約": "Terms of use",
   "規約": "Terms",

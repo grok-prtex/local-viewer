@@ -43,16 +43,6 @@ export function LandingDoc({ l }: { l: Landing }) {
   );
 }
 
-/** トップページの下に出す、形式ごとの入口ページへのリンク */
-export function LandingLinks() {
-  return (
-    <section className="landing-links" data-testid="landing-links">
-      <h2>形式ごとのビューア</h2>
-      <ul className="related">{LANDING.map((o) => <li key={o.slug}><a href={`/formats/${o.slug}/`}>{o.label}<span className="mono">{o.exts.map((x) => '.' + x).join(' ')}</span></a></li>)}</ul>
-    </section>
-  );
-}
-
 /**
  * 形式ごとの入口ページのファイル選択。その形式の拡張子を先に並べ、続けて対応しているすべての拡張子を並べます。
  * 先頭にその形式が来るので選択画面でその形式が優先されつつ、accept は絞り込みの目安なので、ほかの形式も選べます。

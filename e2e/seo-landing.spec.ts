@@ -55,11 +55,14 @@ test('入口ページは JavaScript なしでも title・見出し・説明・�
   await ctx.close();
 });
 
-test('トップページから形式ごとの入口ページへ行ける', async ({ page }) => {
+test('トップページのフッターからサイトマップを経由して形式ごとの入口ページへ行ける', async ({ page }) => {
   await page.goto('/');
-  const links = page.locator('.top-doc ul.related a');
+  await expect(page.locator('.top-doc h2', { hasText: '形式ごとのビューア' })).toHaveCount(0);
+  await page.getByTestId('sitemap-link').click();
+  await expect(page).toHaveURL(/\/sitemap\/$/);
+  const links = page.locator('#format-pages a');
   await expect(links).toHaveCount(21);
-  await page.locator('.top-doc ul.related a[href="/formats/pdf/"]').click();
+  await page.locator('#format-pages a[href="/formats/pdf/"]').click();
   await expect(page).toHaveURL(/\/formats\/pdf\/$/);
   await expect(page.locator('body > .landing-intro').locator('h1')).toContainText('PDF ビューア');
 });

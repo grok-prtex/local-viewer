@@ -273,6 +273,7 @@ export default function App() {
                 <li><a href="/contact/" data-testid="contact-link"><small>{t('連絡')}</small>{t('お問い合わせ')}</a></li>
                 <li><a href="/terms/" data-testid="terms-link"><small>{t('規約')}</small>{t('利用規約')}</a></li>
                 <li><a href="/privacy/" data-testid="privacy-link"><small>{t('個人情報')}</small>{t('プライバシーポリシー')}</a></li>
+                <li><a href="/sitemap/" data-testid="sitemap-link"><small>{t('一覧')}</small>{t('サイトマップ')}</a></li>
               </ul>
             </nav>
           </div>
