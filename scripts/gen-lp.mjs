@@ -8,6 +8,10 @@ import { LANDING } from './landing-data.mjs';
 import { EXTRA } from './landing-extra.mjs';
 import { MORE } from './landing-more.mjs';
 import { topContent } from './top-content.mjs';
+import { alsoText, FORMAT_COUNT } from './format-count.mjs';
+import { writeTrustPages } from './trust-pages.mjs';
+import { topEnglish, landingEnglish } from './static-en.mjs';
+import { otherFormatCount } from './format-count.mjs';
 const ORIGIN = (process.env.SITE_ORIGIN ?? '').replace(/\/$/, '');
 if (ORIGIN && !/^https:\/\/[a-z0-9.-]+$/.test(ORIGIN)) throw new Error('SITE_ORIGIN は https://ホスト名 の形で指定してください');
 const dist = new URL('../dist/', import.meta.url).pathname;
@@ -18,6 +22,8 @@ const csp = index.match(/<meta http-equiv="Content-Security-Policy" content="([^
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const ld = (o) => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
 // 再現可能なビルドのため、日付はコミットの日付を使います
+const VERSION = readFileSync(new URL('../VERSION', import.meta.url), 'utf8').trim();
+const VERSION_DATE = ((readFileSync(new URL('../CHANGELOG.md', import.meta.url), 'utf8').match(/^## \S+（(\d{4}-\d{2}-\d{2})）/m)) ?? [])[1] ?? '';
 const today = (() => { try { return execSync('git log -1 --format=%cs').toString().trim(); } catch { return '2026-01-01'; } })();
 
 function shell({ path, title, desc, body, jsonld, canonical = path, suffix = true, extraHead = '', bodyAttr = '' }) {
@@ -57,7 +63,7 @@ ${extraHead}</head>
 <main class="lp">
 ${body}
 </main>
-<footer class="lp-foot"><span>a-ef · ユーティリティを、すぐに。</span><span><a href="/">ビューアを開く</a> · <a href="/formats/">対応形式の案内</a> · <a href="https://github.com/grok-prtex/local-viewer" rel="noopener">ソースコード（GitHub）</a></span></footer>
+<footer class="lp-foot"><span>a-ef · ユーティリティを、すぐに。</span><span><a href="/">ビューアを開く</a> · <a href="/formats/">対応形式の案内</a> · <a href="/about-files/">ファイルの扱い</a> · <a href="/changes/">更新履歴</a> · <a href="/contact/">お問い合わせ</a> · <a href="/terms/">利用規約</a> · <a href="/privacy/">プライバシーポリシー</a> · <a href="https://github.com/grok-prtex/local-viewer" rel="noopener">ソースコード（GitHub）</a></span><span class="lp-ver">版 ${VERSION} · ${VERSION_DATE}</span></footer>
 </body>
 </html>
 `;
@@ -77,7 +83,7 @@ for (const p of PAGES) {
 <h2>できること</h2>
 <ul class="can">${p.can.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
 <h2>使い方</h2>
-<ol class="steps"><li><a href="/">なんでもローカルビューア</a>を開きます。</li><li>${esc(p.name)} のファイル（<span class="exts">${p.exts.map((x) => '.' + x).join(' / ')}</span>）を画面にドロップするか、「ファイルを選択」から選びます。</li><li>その場で表示されます。「閉じる／消去」を押すと、ブラウザ内に一時保存したファイルもすぐに消去します。</li></ol>
+<ol class="steps"><li><a href="/">なんでもローカルビューア</a>を開きます。</li><li>${esc(p.name)} のファイル（<span class="exts">${p.exts.map((x) => '.' + x).join(' / ')}</span>）を画面にドロップするか、「ファイルを選ぶ」から選びます。</li><li>その場で表示されます。「閉じる／消去」を押すと、ブラウザ内に一時保存したファイルもすぐに消去します。</li></ol>
 <h2>ファイルを送らないしくみ</h2>
 <p>読み込んだファイルは、お使いのブラウザの中だけで解析して表示します。ファイルをサーバーへアップロードすることは一切ありません。通信の制限はブラウザのセキュリティ設定（Content-Security-Policy）でも強制しています。ソースコードは公開しており、公開中のファイルがソースからビルドしたものと同じかどうかを誰でも確かめられます。</p>
 ${p.trouble ? `<h2>うまく開けないとき</h2>
@@ -135,6 +141,7 @@ ${related('')}`;
       + '<p class="lp-code">' + esc(l.group) + ' · ' + exts + '</p>\n'
       + '<h1>' + esc(l.h1) + '</h1>\n'
       + '<p class="lead">' + esc(l.lead) + '</p>\n'
+      + '<p class="landing-also" lang="ja" data-testid="landing-also">' + esc(alsoText(l.name, l.exts)) + ' <a href="/formats/">対応形式の一覧</a></p>\n'
       + '<noscript><p class="note">このページでファイルを開くには、ブラウザの JavaScript を有効にしてください。</p></noscript>\n'
       + '</div>\n'
       + '<div id="root"></div>\n'
@@ -155,7 +162,8 @@ ${related('')}`;
       + (rel.length ? '<h2>関連する形式</h2>\n<ul class="related">' + rel.map((o) => '<li><a href="/formats/' + o.slug + '/">' + esc(o.label) + '<span class="mono">' + o.exts.map((e) => '.' + e).join(' ') + '</span></a></li>').join('') + '</ul>\n' : '')
       + '<h2>ほかの形式のビューア</h2>\n' + links(l.slug) + '\n'
       + '<p class="note"><a href="/">なんでもローカルビューアのトップ</a> · <a href="/formats/">対応形式の案内</a></p>\n'
-      + '</div>';
+      + '</div>\n'
+      + landingEnglish(l, otherFormatCount(l.exts));
     const jsonld = [
       ORIGIN ? { '@context': 'https://schema.org', '@type': 'WebApplication', name: l.label + '（なんでもローカルビューア）', url, description: l.desc, applicationCategory: 'UtilitiesApplication', operatingSystem: 'Any (web browser)', inLanguage: 'ja', isAccessibleForFree: true, browserRequirements: 'Requires JavaScript', offers: { '@type': 'Offer', price: '0', priceCurrency: 'JPY' } } : null,
       crumbs([['トップ', '/'], ['対応形式の案内', '/formats/'], [l.label, path]]),
@@ -176,6 +184,7 @@ ${related('')}`;
     urls.push({ loc: url, pri: '0.8' });
   }
 }
+urls.push(...writeTrustPages({ dist, shell, origin: ORIGIN, formatCount: FORMAT_COUNT }));
 if (ORIGIN) {
 appendFileSync(dist + 'robots.txt', `\nSitemap: ${ORIGIN}/sitemap.xml\n`);
 writeFileSync(dist + 'sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>
@@ -191,5 +200,5 @@ console.log(`紹介ページ ${PAGES.length + 1} 件を書き出しました` + 
 {
   const f = dist + 'index.html';
   const html = readFileSync(f, 'utf8');
-  if (html.includes('<!--top-content-->')) writeFileSync(f, html.replace('<!--top-content-->', topContent()));
+  if (html.includes('<!--top-content-->')) writeFileSync(f, html.replace('<!--top-content-->', topContent() + topEnglish(FORMAT_COUNT)));
 }

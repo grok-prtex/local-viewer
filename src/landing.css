@@ -79,5 +79,14 @@ html.lv-viewing body > .top-doc { display: none; }
 @media (max-width: 640px) { .top-doc { padding: 0 var(--sp-4) var(--sp-6); } .top-doc .groups { grid-template-columns: 1fr; } }
 
 /* トップページ: 静的な本文に対応形式の一覧があるので、アプリ側の同じ一覧と説明は重ねて出しません */
-/* 英語表示のときは、日本語の静的な本文を隠します */
-html[lang="en"] body > .top-doc, html[lang="en"] body.landing > .landing-intro, html[lang="en"] body.landing > .landing-doc { display: none; }
+/* 英語表示のときも、日本語の静的な本文は隠さずに残します（検索エンジンは英語の設定で画面を描画するため、隠すと本文が読まれません）。
+   英語の利用者には、その下に英語の要約（.static-en）を併記します */
+.static-en { display: none; }
+html[lang="en"] .static-en { display: block; }
+.static-en.landing-en, .static-en.top-doc { border-top: 1px solid var(--line); }
+.landing-also { margin: var(--sp-3) 0 0; padding: 10px 14px; border: 1px solid var(--line); border-left: 3px solid var(--signal); border-radius: var(--r-md); background: var(--surface); font-size: var(--fs-sm); color: var(--ink-2); }
+.landing-also a { color: var(--signal-ink); }
+.landing-en { max-width: 880px; margin: 0 auto; padding: 0 var(--sp-6, 24px) var(--sp-10, 64px); }
+.landing-en h2 { font-size: var(--fs-h4); margin: var(--sp-8, 40px) 0 var(--sp-3); font-weight: var(--w-semibold); padding-top: var(--sp-4); }
+.landing-en p { color: var(--ink-2); }
+html.lv-viewing body.landing > .landing-en { display: none; }

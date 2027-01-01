@@ -20,3 +20,9 @@
   ! Content-Security-Policy
   ! X-Frame-Options
   Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline' blob: data:; style-src 'unsafe-inline' data: blob:; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; worker-src 'none'; frame-src 'none'; child-src 'none'; object-src 'none'; form-action 'none'; base-uri 'none'; manifest-src 'none'; frame-ancestors 'self'
+/contact/
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; media-src 'self' blob:; script-src 'self' https://challenges.cloudflare.com 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' https://challenges.cloudflare.com blob: data:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src 'self' https://challenges.cloudflare.com blob: data:; child-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'
+/contact
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; media-src 'self' blob:; script-src 'self' https://challenges.cloudflare.com 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' https://challenges.cloudflare.com blob: data:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src 'self' https://challenges.cloudflare.com blob: data:; child-src 'self' blob: data:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; manifest-src 'self'

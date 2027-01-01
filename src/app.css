@@ -22,7 +22,7 @@ main > .drop, main > .formats, main > .about, main > .site-slot { max-width: 118
 .viewer, .viewer-body { min-width: 0; }
 .drop { border: 1.5px dashed var(--line-strong); border-radius: var(--r-xl); background: var(--surface); padding: var(--sp-20) var(--sp-6); text-align: center; cursor: pointer; transition: border-color .15s, background .15s; }
 .drop:hover, .drop.over, .dragging .drop { border-color: var(--signal); background: var(--signal-wash); }
-.drop-title { font-size: var(--fs-h3); font-weight: var(--w-semibold); }
+.drop-title { font-size: var(--fs-h3); font-weight: var(--w-semibold); text-wrap: balance; word-break: auto-phrase; line-break: strict; }
 .drop-sub { margin-top: var(--sp-2); color: var(--ink-2); }
 .drop-sub .link { color: var(--signal-ink); text-decoration: underline; text-underline-offset: 3px; }
 .drop-note { margin-top: var(--sp-6); font-size: var(--fs-sm); color: var(--ink-3); }

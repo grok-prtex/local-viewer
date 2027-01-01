@@ -74,9 +74,13 @@ function siteHtml(): Plugin {
   };
 }
 
+// 画面のフッターに出す版と更新日（VERSION と CHANGELOG.md の最新項目から読みます）
+const version = readFileSync('VERSION', 'utf8').trim();
+const versionDate = (() => { const m = readFileSync('CHANGELOG.md', 'utf8').match(/^## \S+（(\d{4}-\d{2}-\d{2})）/m); return m ? m[1] : ''; })();
+
 export default defineConfig({
   plugins: [react(), pagesHeaders(), siteHtml()],
-  define: { __COMMIT__: JSON.stringify(commit), 'process.env': {}, global: 'globalThis' },
+  define: { __COMMIT__: JSON.stringify(commit), __VERSION__: JSON.stringify(version), __VERSION_DATE__: JSON.stringify(versionDate), 'process.env': {}, global: 'globalThis' },
   resolve: { alias: { buffer: 'buffer/', process: 'process/browser' } },
   build: { target: 'es2022', chunkSizeWarningLimit: 2000, assetsDir: 'static' },
   test: { include: ['src/**/*.test.ts'] },

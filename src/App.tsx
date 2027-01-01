@@ -7,7 +7,7 @@ import { loadSession, saveSession, clearSession, touchSession } from './session'
 import { t, useLang } from './i18n';
 import { emit, watchOpen, siteHook } from './events';
 import type { FileNav } from './nav';
-import { landingPage } from './Landing';
+import { landingPage, preferredAccept } from './Landing';
 import './landing.css';
 
 const PdfViewer = lazy(() => import('./viewers/PdfViewer'));
@@ -168,7 +168,7 @@ export default function App() {
   }, [openList]);
 
   const picker = (
-    <input ref={input} type="file" hidden multiple data-testid="file-input"
+    <input ref={input} type="file" hidden multiple data-testid="file-input" accept={landing ? preferredAccept(landing.exts) : undefined}
       onChange={(e) => { openList(e.target.files); e.target.value = ''; }} />
   );
 
@@ -184,7 +184,7 @@ export default function App() {
         </a>
         <p className="quiet" data-testid="quiet-privacy">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="2" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></svg>
-          {t('ブラウザ内だけで処理し、外部へ送信しません')}
+          {t('ファイルはブラウザの中だけで処理します')}
         </p>
         <Prefs />
       </header>
@@ -194,8 +194,8 @@ export default function App() {
           <>
             <div className={'drop' + (drag ? ' over' : '')} onClick={() => input.current?.click()} data-testid="drop-zone" id="lv-open"
               ref={dropRef} role="button" tabIndex={0} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && input.current?.click()}>
-              <div className="drop-title">{t('ファイルをここにドロップしてください')}</div>
-              <div className="drop-sub">{t('または')} <span className="link">{t('ファイルを選択')}</span>{t('します') && ' ' + t('します')}</div>
+              <div className="drop-title">{t('ここにドロップ')}</div>
+              <div className="drop-sub">{t('または')} <span className="link">{t('ファイルを選ぶ')}</span></div>
               <div className="drop-note">{t('「このファイル、開けない」と思ったら、まずここに入れてみてください。')}</div>
             </div>
             {!landing && <section className="formats">
@@ -256,7 +256,7 @@ export default function App() {
             <section className="foot-cell foot-decl" aria-labelledby="foot-decl-title">
               <h2 className="foot-key" id="foot-decl-title">{t('ファイルの扱いに関する宣言')}</h2>
               <ol className="decl">
-                <li><span className="decl-no">{t('第1')}</span><span>{t('ファイルを外へ送りません。すべての処理はこのブラウザの中で完結します。')}</span></li>
+                <li><span className="decl-no">{t('第1')}</span><span>{t('ファイルを外へ送りません。ファイルの読み込みと表示は、このブラウザの中だけで行います。')}</span></li>
                 <li><span className="decl-no">{t('第2')}</span><span>{t('ファイルを残しません。タブを閉じれば、開いた内容も消えます。')}</span></li>
                 <li><span className="decl-no">{t('第3')}</span><span>{t('ファイルを書き換えません。編集も変換もせず、表示のみに徹します。')}</span></li>
               </ol>
@@ -268,10 +268,15 @@ export default function App() {
                 <li><a href={`https://github.com/grok-prtex/local-viewer/commit/${__COMMIT__.replace('-dirty', '')}`} target="_blank" rel="noopener noreferrer" data-testid="commit"><small>{t('コミット')}</small><span className="hash">{__COMMIT__}</span></a></li>
                 <li><a href="/licenses.txt" target="_blank" rel="noopener" data-testid="licenses-link"><small>{t('ライセンス')}</small>{t('ライセンス表記')}</a></li>
                 <li><a href="/formats/" data-testid="formats-link"><small>{t('対応形式')}</small>{t('対応形式の案内')}</a></li>
+                <li><a href="/about-files/" data-testid="about-files-link"><small>{t('ファイルの扱い')}</small>{t('ファイルを送らないしくみ')}</a></li>
+                <li><a href="/changes/" data-testid="changes-link"><small>{t('更新')}</small>{t('更新履歴')}</a></li>
+                <li><a href="/contact/" data-testid="contact-link"><small>{t('連絡')}</small>{t('お問い合わせ')}</a></li>
+                <li><a href="/terms/" data-testid="terms-link"><small>{t('規約')}</small>{t('利用規約')}</a></li>
+                <li><a href="/privacy/" data-testid="privacy-link"><small>{t('個人情報')}</small>{t('プライバシーポリシー')}</a></li>
               </ul>
             </nav>
           </div>
-          <div className="foot-base"><span>{t('ブラウザ内処理・外部送信なし')}</span><span>{t('表示専用')}</span></div>
+          <div className="foot-base"><span>{t('ファイルはブラウザの中だけで処理します')}</span><span>{t('表示専用')}</span><span data-testid="site-version">{t('版')} {__VERSION__} · {__VERSION_DATE__}</span></div>
         </div>
       </footer>
     </div>

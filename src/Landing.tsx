@@ -1,4 +1,5 @@
 import { LANDING } from '../scripts/landing-data.mjs';
+import { FORMATS } from './detect';
 import { PAGES } from '../scripts/lp-data.mjs';
 
 type Landing = (typeof LANDING)[number];
@@ -26,7 +27,7 @@ export function LandingDoc({ l }: { l: Landing }) {
       <h2>できること</h2>
       <ul className="can">{l.can.map((c) => <li key={c}>{c}</li>)}</ul>
       <h2>使い方</h2>
-      <ol className="steps"><li>このページの上にある枠に、{l.name} のファイル（<span className="exts">{l.exts.map((x) => '.' + x).join(' / ')}</span>）をドロップするか、「ファイルを選択」から選びます。スマートフォンでは「ファイルを選択」をタップします。</li><li>その場で表示されます。</li><li>「閉じる／消去」を押すと、ブラウザ内に一時保存したファイルもすぐに消去します。</li></ol>
+      <ol className="steps"><li>このページの上にある枠に、{l.name} のファイル（<span className="exts">{l.exts.map((x) => '.' + x).join(' / ')}</span>）をドロップするか、「ファイルを選ぶ」から選びます。スマートフォンでは「ファイルを選ぶ」をタップします。</li><li>その場で表示されます。</li><li>「閉じる／消去」を押すと、ブラウザ内に一時保存したファイルもすぐに消去します。</li></ol>
       <h2>ファイルを送らないしくみ</h2>
       <p>読み込んだファイルは、お使いのブラウザの中だけで解析して表示します。ファイルをサーバーへアップロードすることは一切ありません。通信の制限はブラウザのセキュリティ設定（Content-Security-Policy）でも強制しています。</p>
       <h2>よくある質問</h2>
@@ -50,4 +51,15 @@ export function LandingLinks() {
       <ul className="related">{LANDING.map((o) => <li key={o.slug}><a href={`/formats/${o.slug}/`}>{o.label}<span className="mono">{o.exts.map((x) => '.' + x).join(' ')}</span></a></li>)}</ul>
     </section>
   );
+}
+
+/**
+ * 形式ごとの入口ページのファイル選択。その形式の拡張子を先に並べ、続けて対応しているすべての拡張子を並べます。
+ * 先頭にその形式が来るので選択画面でその形式が優先されつつ、accept は絞り込みの目安なので、ほかの形式も選べます。
+ */
+export function preferredAccept(exts: readonly string[]): string {
+  const all = FORMATS.filter((f) => f.ready).flatMap((f) => f.exts);
+  const first = exts.map((x) => x.toLowerCase());
+  const rest = all.filter((x) => !first.includes(x));
+  return [...new Set([...first, ...rest])].map((x) => '.' + x).join(',');
 }

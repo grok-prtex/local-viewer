@@ -27,3 +27,38 @@
 .lp ul.related .mono { display: block; font-size: var(--fs-xs); color: var(--ink-3); margin-top: 2px; }
 .lp-foot { border-top: 1px solid var(--line); padding: var(--sp-4) var(--sp-6); font-size: var(--fs-xs); color: var(--ink-3); display: flex; gap: var(--sp-4); flex-wrap: wrap; justify-content: space-between; }
 .lp-foot a { color: var(--ink-3); }
+/* お問い合わせ・規約・説明・更新履歴 */
+.lp-foot { align-items: baseline; }
+.lp-foot .lp-ver { font-family: var(--font-mono); white-space: nowrap; }
+.contact-form { margin-top: var(--sp-6); display: grid; gap: var(--sp-4); max-width: 640px; }
+.contact-form .field { display: grid; gap: 6px; }
+.contact-form label { font-weight: var(--w-semibold); color: var(--ink); font-size: var(--fs-sm); }
+.contact-form .opt, .contact-form .req { margin-left: 8px; font-size: var(--fs-xs); font-weight: normal; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line-2); color: var(--ink-3); }
+.contact-form .req { color: var(--signal-ink); border-color: var(--signal-line); }
+.contact-form input, .contact-form select, .contact-form textarea { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line-2); border-radius: var(--r-md); padding: 10px 12px; width: 100%; box-sizing: border-box; }
+.contact-form input:focus-visible, .contact-form select:focus-visible, .contact-form textarea:focus-visible { outline: none; box-shadow: var(--focus-ring); border-color: var(--signal); }
+.contact-form .cta { border: 0; cursor: pointer; justify-self: start; font: inherit; }
+.contact-form .cta[disabled] { opacity: .6; cursor: default; }
+.contact-status { margin: 0; min-height: 1.5em; }
+.contact-status.ok { color: var(--signal-ink); }
+.contact-status.err { color: var(--danger, #b42318); }
+.lp figure.flow { margin: var(--sp-4) 0 0; }
+.lp figure.flow svg { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); }
+.lp figure.flow figcaption { margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--ink-3); }
+.fl-device { fill: var(--paper-2, #f3f3ef); stroke: var(--line-2); }
+.fl-browser { fill: var(--surface); stroke: var(--line-2); }
+.fl-box { fill: var(--surface); stroke: var(--line-2); }
+.fl-signal { stroke: var(--signal); stroke-width: 2; }
+.fl-server { fill: var(--surface); stroke: var(--line-2); stroke-dasharray: 6 5; }
+.fl-label { font: 500 13px var(--font-mono), monospace; fill: var(--ink-3); }
+.fl-text { font: 600 15px var(--font-sans), sans-serif; fill: var(--ink); }
+.fl-sub { font: 400 11px var(--font-sans), sans-serif; fill: var(--ink-3); }
+.fl-arrow { stroke: var(--ink-2); stroke-width: 2; marker-end: none; }
+.fl-blocked { stroke: var(--ink-3); stroke-width: 2; stroke-dasharray: 5 5; }
+.fl-x { stroke: #b42318; stroke-width: 3; }
+.tbl-wrap { overflow-x: auto; }
+.lp table.comm { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.lp table.comm th, .lp table.comm td { border: 1px solid var(--line); padding: 10px 12px; text-align: left; vertical-align: top; color: var(--ink-2); }
+.lp table.comm th { background: var(--paper-2, #f3f3ef); color: var(--ink); white-space: nowrap; }
+.lp .change h2 { display: flex; align-items: baseline; gap: 12px; }
+.lp .change-date { font-family: var(--font-mono); font-size: var(--fs-sm); color: var(--ink-3); font-weight: normal; }
