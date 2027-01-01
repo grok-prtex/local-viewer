@@ -1,0 +1,44 @@
+/* ページが見つからないとき（404） */
+body.not-found { display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; }
+body.not-found > .lp-foot { line-height: 2; }
+body.not-found > .lp-foot a { display: inline-block; white-space: nowrap; }
+.lp.lp-404 { width: 100%; max-width: 880px; box-sizing: border-box; flex: 1 0 auto; padding: 48px 24px 56px; font-family: var(--font-sans); line-height: 1.7; overflow-wrap: break-word; line-break: strict; }
+.lp-404 *, .lp-404 *::before, .lp-404 *::after { box-sizing: border-box; }
+.nf-intro { display: grid; grid-template-columns: 200px minmax(0, 1fr); border: 1px solid var(--line); border-top: 3px solid var(--signal); border-radius: var(--r-lg); background: var(--surface); overflow: hidden; }
+.nf-code { display: flex; align-items: center; justify-content: center; padding: 32px 16px; border-right: 1px solid var(--line); color: var(--signal-ink); font-family: var(--font-mono); font-size: 76px; font-weight: 500; line-height: 1; letter-spacing: -0.04em; background: var(--signal-wash); }
+.nf-message { padding: 36px 40px; min-width: 0; }
+.lp.lp-404 h1 { font-size: 36px; line-height: 1.35; margin: 0 0 16px; }
+.lp.lp-404 .lead { margin: 0; font-size: 15px; line-height: 1.9; color: var(--ink-2); text-wrap: pretty; }
+.lp.lp-404 .nf-home { display: inline-flex; align-items: center; justify-content: space-between; gap: 32px; min-height: 48px; margin-top: 24px; padding: 10px 20px; border-radius: var(--r-md); background: var(--signal); color: var(--surface); font-size: 15px; font-weight: 600; line-height: 1.5; text-decoration: none; }
+:root:not([data-theme="dark"]) .lp.lp-404 .nf-home { color: var(--surface); }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .lp.lp-404 .nf-home { color: var(--paper); }
+}
+:root[data-theme="dark"] .lp.lp-404 .nf-home { color: var(--paper); }
+.lp.lp-404 .nf-home:hover { background: var(--signal-ink); color: var(--paper); }
+.lp.lp-404 .nf-next h2 { font-size: 19px; line-height: 1.5; margin: 36px 0 16px; padding: 0 0 0 12px; border: 0; border-left: 3px solid var(--signal); }
+.lp .nf-links { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.nf-links li { min-width: 0; }
+.nf-links a { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; gap: 6px 16px; height: 100%; padding: 20px 22px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--surface); color: var(--ink); text-decoration: none; transition: border-color var(--dur-fast) var(--ease); }
+.nf-link-title { font-size: 16px; font-weight: 600; line-height: 1.6; }
+.nf-link-desc { grid-column: 1 / -1; grid-row: 2; color: var(--ink-2); font-size: 13px; line-height: 1.8; text-wrap: pretty; }
+.nf-links .nf-arrow { grid-column: 2; grid-row: 1; align-self: center; color: var(--signal-ink); }
+.nf-arrow { font-family: var(--font-mono); line-height: 1.5; }
+.nf-links a:hover { border-color: var(--signal); background: var(--surface-2); }
+.lp-404 a:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; box-shadow: var(--focus-ring); }
+@media (prefers-reduced-motion: reduce) { .nf-links a { transition: none; } }
+@media (max-width: 640px) {
+  .lp.lp-404 { padding: 20px 16px 32px; }
+  .nf-intro { grid-template-columns: minmax(0, 1fr); }
+  .nf-code { justify-content: flex-start; padding: 14px 20px; border-right: 0; border-bottom: 1px solid var(--line); font-size: 36px; letter-spacing: 0.02em; }
+  .nf-message { padding: 22px 20px 20px; }
+  .lp.lp-404 h1 { font-size: clamp(21px, 7vw, 27px); margin-bottom: 12px; }
+  .lp.lp-404 .lead { font-size: 14px; line-height: 1.85; }
+  .lp.lp-404 .nf-home { display: flex; width: 100%; margin-top: 20px; gap: 12px; }
+  .lp.lp-404 .nf-next h2 { font-size: 18px; margin: 28px 0 12px; padding-left: 10px; }
+  .lp .nf-links { grid-template-columns: minmax(0, 1fr); gap: 0; border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
+  .nf-links li + li { border-top: 1px solid var(--line); }
+  .nf-links a { padding: 16px; gap: 3px 12px; border: 0; border-radius: 0; }
+  .nf-link-title { font-size: 15px; }
+  .lp-404 .nf-links a:focus-visible { outline-offset: -3px; }
+}

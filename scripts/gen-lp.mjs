@@ -12,6 +12,7 @@ import { alsoText, FORMAT_COUNT } from './format-count.mjs';
 import { writeTrustPages } from './trust-pages.mjs';
 import { writeSitemapPage } from './sitemap-page.mjs';
 import { writeFaqPage } from './faq-page.mjs';
+import { writeNotFoundPage } from './not-found-page.mjs';
 import { topEnglish, landingEnglish } from './static-en.mjs';
 import { otherFormatCount } from './format-count.mjs';
 const ORIGIN = (process.env.SITE_ORIGIN ?? '').replace(/\/$/, '');
@@ -186,6 +187,7 @@ ${related('')}`;
     urls.push({ loc: url, pri: '0.8' });
   }
 }
+writeNotFoundPage({ dist, shell });
 urls.push(writeFaqPage({ dist, shell, origin: ORIGIN, crumbs }));
 urls.push(writeSitemapPage({ dist, shell, origin: ORIGIN, crumbs }));
 urls.push(...writeTrustPages({ dist, shell, origin: ORIGIN, formatCount: FORMAT_COUNT }));
